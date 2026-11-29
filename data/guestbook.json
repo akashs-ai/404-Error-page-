@@ -1,0 +1,29 @@
+{
+  "interceptedCount": 22,
+  "entries": [
+    {
+      "id": "seed-1",
+      "callsign": "K. Nair (Station Nightwatch)",
+      "brokenPath": "/harbor/foghorn",
+      "note": "Sweep slowly past 42 MHz if the needle drifts. Coffee is still warm in the lobby.",
+      "frequency": "42.85 MHz",
+      "createdAt": "2026-11-29T01:40:00.000Z"
+    },
+    {
+      "id": "seed-2",
+      "callsign": "M. Sato",
+      "brokenPath": "/abotu",
+      "note": "Mistyped the credits route at 2 AM and ended up listening to the relay static.",
+      "frequency": "41.30 MHz",
+      "createdAt": "2026-11-29T02:15:00.000Z"
+    },
+    {
+      "id": "seed-3",
+      "callsign": "T. Vance",
+      "brokenPath": "/deep/lost/page",
+      "note": "Tested channel 40.40 on a hunch. Keep poking the Morse key.",
+      "frequency": "40.40 MHz",
+      "createdAt": "2026-11-29T03:05:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,310 @@
+# LITHO, "Build With Light": recreation prompt
+
+Build this page exactly as described. It is a dark, single-page, three-section scrolling site for a fictional architecture-visualisation studio called LITHO. A single WebGL point cloud of 60,000 glowing sand-and-terracotta particles sits behind the whole page (fixed canvas). As you scroll, the cloud morphs from a modernist pavilion (hero) into a ribbed dome (expertise section) into an Ionic column (team section). Between two shapes it bursts outward and pulls back together. The cloud follows the mouse: the camera drifts toward the pointer and particles near the pointer are pushed away and grow. There is a loader with a percentage counter, a choreographed intro, letter-by-letter text reveals on scroll, infinite marquees that slow down on hover, a 16 px difference-blend cursor dot, and a screen-space film-grain dot pattern in the dark areas.
+
+Use one `index.html` with inline CSS and one inline `<script type="module">`. Libraries load from jsDelivr through an import map: three.js 0.160.0 (with its `examples/jsm` addons EffectComposer, RenderPass and ShaderPass) and GSAP 3.13.0 with ScrollTrigger, ScrollSmoother and SplitText (all free in 3.13).
+
+---
+
+## 1. Assets
+
+| Asset | URL | How it is used |
+|---|---|---|
+| Pavilion object image | https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_083329_68b0ca3f-6258-4754-9fba-bd40cf713b1a.png&w=1200&q=90 | Never shown. Loaded with `crossOrigin="anonymous"`, drawn to a canvas, and sampled into particle positions for shape 1. It is a sandstone modernist pavilion (thin overhanging roof slab, 2×4 slim square columns, two-step plinth) on a flat light-grey (#d9d9d9) background, 3/4 view from slightly above. |
+| Dome object image | https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_083327_11ed27de-4ed3-4b0e-84f7-b730a41b8777.png&w=1200&q=90 | Sampled for shape 2. It is an open sandstone dome of about 20 curved ribs between a round oculus ring at the top and a base ring, on flat grey. |
+| Column object image | https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_083329_f17edee0-14be-4e87-9f31-f75cf8a6157b.png&w=1200&q=90 | Sampled for shape 3. It is an upright sandstone Ionic column (two volutes, egg-and-dart, square abacus, fluted shaft, two-torus base on a square plinth) on flat grey, in portrait orientation. |
+
+The proxy serves `access-control-allow-origin: *`, so canvas `getImageData` works. Nothing else is loaded: no photos and no videos. The logo is text plus a CSS circle.
+
+## 2. Fonts
+
+Load both as variable woff2 files from Fontsource on jsDelivr (self-host or link them):
+
+- `@font-face { font-family:"Oswald Variable"; src:url(https://cdn.jsdelivr.net/fontsource/fonts/oswald:vf@latest/latin-wght-normal.woff2) format("woff2-variations"); font-weight:200 700; font-display:swap }`
+- `@font-face { font-family:"Montserrat Variable"; src:url(https://cdn.jsdelivr.net/fontsource/fonts/montserrat:vf@latest/latin-wght-normal.woff2) format("woff2-variations"); font-weight:100 900; font-display:swap }`
+
+Oswald is used for every big display word (hero title 700, other titles, marquee, column headings and names 600). Montserrat is used for everything else: the body is 200 with bold keywords at 600, the nav is 400, list items and roles are 400, the "in" links are 700, and the logo is 900.
+
+## 3. Head, tokens and global CSS
+
+- The `<title>` is `Litho - Build With Light`. Set the viewport meta to `width=device-width, initial-scale=1`.
+- Colour tokens:
+
+| Token | Value | Use |
+|---|---|---|
+| `--bg` | `#120f0b` | Warm near-black brown page background. Also the background colour mixed in by the grain shader. |
+| `--head` | `#0c0a07` | Fixed header bar |
+| `--text` | `#f4ece2` | Cream: titles, bold words, outlines, dots |
+| `--muted` | `#b9a993` | List items, roles |
+| Body copy | `#d9ccb9` | `.subtitle` regular words |
+| Particle colour A | `#d9b892` | Sand |
+| Particle colour D | `#c47a52` | Terracotta |
+| Vertex palette (unused by the fragment shader but set as the `color` attribute) | `#d9b892, #c47a52, #e8cfae, #a86848, #f4ece2, #c99a6e` | cycled per point |
+
+- Reset: `*{box-sizing:border-box;margin:0;padding:0;border:0 solid}`, `ul{list-style:none}`, links inherit colour with no underline.
+- `body{background:#120f0b; color:#f4ece2; font-family:Montserrat; line-height:1.5; cursor:none; overflow-x:hidden}`. Links also get `cursor:none`.
+- The WebGL `canvas` is `position:fixed; top:0; left:0; z-index:-1`, appended to `body`.
+- `.container`: Tailwind container. Width 100% with auto margins and 1rem side padding. Max-width 640 / 768 / 1024 / 1280 / 1536 px at the 640 / 768 / 1024 / 1280 / 1536 breakpoints.
+- `.text-outline{color:transparent; -webkit-text-stroke:1px #f4ece2}`, with a 2px stroke at ≥1024px.
+- `.title`: Oswald 600, line-height 1em, cream, margin-bottom 1rem. Font size 50px, then 84px at ≥768px and 104px at ≥1280px.
+- `.subtitle`: Montserrat 200, 1.25rem (1.5rem at ≥1024px), line-height 1.3, colour `#d9ccb9`. `strong` inside it is 600 in cream.
+
+## 4. Fixed layers (outside the scroll wrapper)
+
+### Header `#main-header`
+- Fixed to the top, full width, z-index 40, background `#0c0a07`, padding .75rem 0. Starts at opacity 0 (the intro animates it in).
+- `nav`: flex, space-between, items centred, padding 0 1rem, no max-width.
+- **Logo, left:** `<a href="#home" data-cursor="400" class="logo" aria-label="Litho home">LITH<i></i></a>`.
+  - The text is Montserrat 900, 22px, letter-spacing .14em, line-height 1. The link is inline-flex, items centred, min-height 28px, gap .08em.
+  - The `<i>` is a filled cream circle, .82em × .82em, that reads as the "O" of LITHO.
+- **Right:** a `ul.nav-list`, flex with a 2rem gap, items centred, 18px. Each link is inline-flex with min-height 28px (touch target).
+  1. `Let's talk` → `#guild` (`data-cursor="100"`)
+  2. `En` → `#home` (`data-cursor="100"`)
+  3. `li.has-dropdown`, relative, containing:
+     - a `span.burger` (`data-cursor="100"`, aria-label Menu), a 40×40 flex box holding a 24px three-line SVG icon (`M3 6h18M3 12h18M3 18h18`, stroke currentColor, width 2, round caps);
+     - a `ul.dropdown`: absolute, top 100%, right 0, width max-content, right-aligned flex column, padding-top 1.5rem, opacity 0, visibility hidden. Items:
+       - `Home` → #home, `Craft` → #craft, `Guild` → #guild. Each link is a block with 1rem vertical padding. Each `li` gets `transition: padding-right .15s cubic-bezier(.4,0,.2,1)` and `padding-right:1rem` on hover.
+       - A last `li.close` holding `<span>close</span>`. It is hidden on desktop. Below 1024px it shows with margin-top 2.5rem and an underline.
+     - Below 1024px the dropdown is instead `position:fixed`, top 100%, left/right 0, 100vh tall, padding-right 1rem.
+
+### Loader `#loader`
+- Fixed, inset 0, z-index 30, flex-centred. Montserrat 200 at 20px, letter-spacing 4px, cream.
+- Content: `<h3>LITHO</h3><span id="counter">0</span><span>%</span>`. The h3 has margin-right .5rem.
+
+### Cursor `#cursor`
+- A 16px white circle (aspect-ratio 1, radius 50%). Fixed, z-index 100, pointer-events none, `transform:translate(-50%,-50%)`, `mix-blend-mode:difference`.
+- Displayed only at ≥1024px. It starts off-screen at -40px.
+
+## 5. Scroll content
+
+Everything sits inside `#smooth-wrapper > #smooth-content > main#content`. `#content` starts at opacity 0.
+
+### Section 1: hero `section#home`
+- Min-height 100vh, flex, align-items flex-end, padding 5rem 0 4rem.
+- At ≥1024px: padding 0 0 9vh and margin-bottom 50vh (so each section takes 1.5 screens of scroll).
+- Inner `.container` with `max-width:none; padding:0 1rem`, so the title spans the full viewport.
+- `h1#main-title.title`: `BUILD <span class="text-outline">WITH</span> LIGHT`.
+  - Oswald 700, `white-space:nowrap`, line-height .9, margin-bottom .12em, letter-spacing .005em, opacity 0.
+  - Font size `var(--fit)`, set by `fitTitle()`: set 100px, measure the h1 as inline-block, then set `--fit = min(100 × availableWidth / measuredWidth, innerHeight × 0.26)` px. Here `availableWidth` is the container width minus 2 × its padding.
+  - The result is one full-width line: "BUILD" solid, "WITH" outlined, "LIGHT" solid. Rerun it on resize and after fonts load.
+- `p#main-description.subtitle`: `We shape <strong>spatial stories</strong> where architecture meets <strong>digital craft</strong>, helping studios sell buildings <strong>before they exist.</strong>`
+  - Max-width 560px, 1.25rem (1.5rem at ≥1024px, and 2rem with max-width 760px at ≥1920px), line-height 1.35, opacity 0.
+- The pavilion particle object floats centred above the title in the upper part of the screen (see section 7).
+
+### Section 2: expertise `section#craft`
+- Min-height 100vh, padding 6rem 0, flex column, centred vertically.
+- At ≥1024px: padding 7rem 0 and margin-bottom 50vh.
+- **Marquee:**
+  - `div.ov` (overflow hidden) containing `h3.marquee.strip[data-duration="30"]` with two spans: `<span class="text-outline">Our craft</span><span>Our craft</span>`. The JS repeats the content 4× (8 spans, alternating outline and solid).
+  - `.strip{display:flex; white-space:nowrap; width:max-content}`.
+  - `.marquee`: Oswald 600, line-height 1.05. Font size 60px / 100px at ≥768 / 140px at ≥1280.
+  - Margin-bottom 16rem (22rem at ≥1280), leaving room for the dome under it. Span margin-right 2rem / 2.5rem / 5rem.
+- **Columns:**
+  - A `.container` holding `.cols`, a grid with a 2.5rem gap. Two columns at ≥768 (gap 3rem 5rem) and four at ≥1024.
+  - Each column is `div.words-splitted[data-amount="1"]` with an `h3` and a `ul` of `li > div`. The four columns:
+    1. **Concept:** Strategy & Positioning / Spatial Storytelling / Creative Direction
+    2. **Visuals:** 3D Visualisation / Archviz Rendering / Post Production
+    3. **Interactive:** WebGL Experiences / Real-time 3D / Experiential UI
+    4. **Film:** Cinematic Renders / Motion Design / Brand Films
+  - `h3`: Oswald 600 at 2rem, line-height 1.2, 1px cream bottom border, padding-bottom .9rem, margin-bottom 1rem.
+  - `li`: relative, z-index 10, padding .3rem 0, 1.05rem Montserrat 400 in `#b9a993`.
+  - Hover wipe: `li:before` is an absolute white block (left/right -.5rem, bottom .3rem, top 100%, `transition: all .7s cubic-bezier(0,0,.2,1)`). On hover its top goes to 0. The inner `div` is relative with `mix-blend-mode:difference`, so the text inverts over the rising bar.
+- The dome particle object sits centred behind the gap between the marquee and the columns, with its base reaching into the columns.
+
+### Section 3: team `section#guild`
+- Min-height 100vh, padding 5rem 0 (10rem at ≥1024), flex column, centred vertically.
+- `.container > div.guild-copy.words-splitted[data-amount="3"]`: max-width 460px, centred, text-align centre, line-height 1.2.
+  - `h2.title`: `OUR<br><span class="text-outline">MAKERS</span><br>GUILD`.
+  - `p.subtitle` (1.15rem, line-height 1.3): `A multidisciplinary team of <strong>designers</strong>, <strong>artists</strong> and <strong>engineers</strong>, united by a shared passion for turning ideas into immersive spatial experiences.`
+- The column particle object stands to the right of the text.
+- **Name marquees**, after the section:
+  - A `div.ov` holding three `h3.strip-row.strip` rows. Oswald 600, line-height 1em, 48px (80px at ≥1024, 92px at ≥1536).
+  - The first row has class `first`, with margin-top 4rem (6rem at ≥1024). Later rows have margin-top 2.25rem.
+  - Each member is `span.member > span.who > (span.name, span.role, a.in)`:
+    - `.member`: inline-flex, items at flex-start, margin-right 2rem / 2.5rem at ≥768 / 3rem at ≥1024. Its `:after` is an 8px cream dot with margin .5em 0 0 2rem (2.5rem / 3rem), flex none, separating the names.
+    - `.who`: flex column, items centred.
+    - `.role`: Montserrat 400, .95rem (1rem at ≥1024), margin-top .6rem, `#b9a993`.
+    - `a.in` ("in", href #guild, `data-cursor="60"`): Montserrat 700, .95rem / 1rem, cream, padding .25rem .4rem, min-height 24px.
+  - Names alternate solid and outlined (`.name.text-outline`):
+    - Row 1 (`data-duration="32"`): Aurelio (3D Artist), *Dina* (Architect), Hugo (Developer), *Selma* (Creative Director)
+    - Row 2 (`data-duration="35" data-direction="reverse"`): Piero (CG Supervisor), *Vera* (Motion Designer), Anselm (Technical Artist), *Lia* (Product Designer)
+    - Row 3 (`data-duration="30"`): Ottavio (Lighting Artist), *Mara* (Interior Designer), Ezio (WebGL Developer), *Nives* (Film Producer)
+    - Italic names here mean outlined.
+- `div#end`, 30vh tall, closes the page.
+
+## 6. WebGL scene
+
+- `THREE.WebGLRenderer({antialias: devicePixelRatio < 2})`. Pixel ratio is `min(dpr, 2)`, sized to the window.
+- `PerspectiveCamera(60, aspect, 0.1)` starts at (0, 0, 60) and is pulled to z = 12 by the intro.
+- Every frame: `camera.lookAt(0,0,0)` → `composer.render()` → raycast → lerps (see 6d).
+- **Raycast plane:** an invisible `PlaneGeometry(200,200)` at z = 1. Each frame, raycast from the normalised mouse `Ra` (initial value (-0.85, -0.45)) to get the hit point `i`.
+- **Cursor glow sprite** (desktop only): a white 256px canvas disc as a `SpriteMaterial` with opacity 0.15. Scale lerps toward `Nh` (1, or 0 over `[data-cursor]` elements) at `dt × 10`. Position lerps toward (i.x, i.y, 1) at `dt × 6`.
+
+### 6a. Particle geometry (60,000 points desktop, 25,000 at ≤768px)
+
+The attributes are `position` (pavilion), `position2` (dome) and `position3` (column), plus:
+- `normal`: a random unit vector per point
+- `opacity`: all 1
+- `color`: the vertex palette, cycled
+- `scale`: random 0–1
+
+The `position` array (and only that one) is shuffled with the loop `for n = count-1 → 1: i = floor(random × (n-1)); swap(n, i)`, so points pair up randomly between shapes and the burst looks organic.
+
+**Image → particle mapping (`imagePositions(shape, count)`), per object image:**
+1. Draw the image at its native size (about 1200 px wide) and read the pixels.
+2. Luminance `lum = (0.299r + 0.587g + 0.114b) / 255`. A pixel is object if `r − b > 20 && r > 80` (sand stone versus neutral grey). Track the object's bounding box.
+3. Box-blur `lum` separably with radius `R = max(2, round(W/400))` to remove stone texture.
+4. Weight each object pixel (borders excluded): `w = 0.06 + lum³ × 0.5 + min(edge × 30, 4) + rim × 3.5`.
+   - `edge = |bl[i−R] − bl[i+R]| + |bl[i−R·W] − bl[i+R·W]|` on the blurred map.
+   - `rim = 1` when any of the 4 neighbours is not object.
+   - So outlines, slab edges, ribs, flutes and volutes get most of the points.
+5. Build a cumulative distribution. For each of `count` points, binary-search a pixel and jitter it inside the pixel.
+6. Map to world units centred on the bounding box: `x = (px − cx) × s`, `y = −(py − cy) × s`, `z = (lum − 0.55) × 0.5 + (random − 0.5) × 0.18`.
+   - Scale `s` makes the pavilion 13 units wide, the dome 12 units wide and the column 10.5 units tall.
+
+### 6b. Vertex shader (`ShaderMaterial`, `vertexColors:true`, `AdditiveBlending`, `depthWrite:false`, `depthTest:true`, transparent)
+
+The uniforms (`uOpacity` 1, or 0.5 at ≤768px; `uProgress`; `uIntro`; `uTime`; `uCursor` vec2; `uColorA` #d9b892; `uColorD` #c47a52) are one shared object. The material spreads it, so the scene, the intro and the scroll all drive the same values.
+
+- **Morph:**
+  - `progress = uProgress × 1.999`; `f = fract(progress)`.
+  - `posA = mix(position, position2, step(1, progress))`; `posB = mix(position2, position3, step(1, progress))`.
+  - `mixed = mix(posA, posB, smoothstep(0.01, 0.99, f))`.
+- **Burst:**
+  - `vawe = sin(smoothstep(0.1, 0.95, f) × 3.14)`, then `vawe = vawe³`. `pos = mixed × (1 + vawe × 5)`.
+  - `world = modelMatrix × pos`, then `world.xyz += normalize(normal) × vawe × 6 × scale`.
+- **Idle shimmer:**
+  - `sf = scale × 2 − 1`; `off = scale × 10`.
+  - `intensity = (0.05 + vawe × 0.2) × sf`.
+  - `world.x += sin(uTime × scale + off) × intensity`; `world.y += cos(uTime × scale + off) × intensity`.
+- **Cursor push:**
+  - `diff = world.xy − uCursor`; `near = 1 − smoothstep(0, 4, length(diff))`.
+  - `world.xyz += normalize(vec3(diff, 1)) × near × (0.5 + vawe)`.
+- **Point size:** `size = clamp(6 × scale, 2, 6)`. `gl_PointSize = 1.45 × (size + (sin(uTime × 5 + off) × 0.5 + 0.5) × 1.9 × sf − 1.5 × vawe × sf) + near × 12`. This uses no attenuation, so points stay crisp at any distance.
+- **Varyings:** opacity, scale, world position, colour, vawe.
+
+### 6c. Fragment shader
+
+- **Round point:** `strength = smoothstep(0.7, 0.8, 1 − 2 × distance(gl_PointCoord, 0.5))`.
+- **Colour:** `pct = noise3D((vPos + uTime × 0.5) × 0.5) × 2 − 0.5`, using the classic mod289/perm value noise. `color = mix(#c47a52, #d9b892, pct)`. pct deliberately runs outside 0–1, giving brighter highlights and deeper terracotta.
+- **Alpha:** `rgb = strength × color`, `a = vScale × vOpacity × uIntro`. Then:
+  - `a *= (1 − smoothstep(1, −3, vPos.z) × 0.8) × (1 − vVawe × 0.3)` (points far behind and points mid-burst fade);
+  - `a *= uOpacity`.
+
+### 6d. Per-frame motion
+
+- **Camera:** lerps toward `(Ra.x × 4, Ra.y × 4, z)` at `dt × 4`, then looks at the origin, so the scene parallaxes with the mouse.
+- **Cursor uniform:** `uCursor` lerps toward the ray hit `(i.x, i.y)` at `dt × 4`.
+- **Cursor dot width:** lerps toward `Oh` at `dt × 10`. `Oh` is 16, or the hovered element's `data-cursor` value (400 on the logo, 100 on nav links, 60 on "in").
+- **Idle sway:** `rotation.y = sin(t × 0.5) × 0.15`, `rotation.z = sin(−t × 0.5) × 0.15`.
+- **Fit scale:** the cloud scales to `min(1, aspect/1.25, innerHeight/720)` so it fits phones and short screens.
+
+### 6e. Background dust
+
+- 700 points spread randomly in a 20-unit cube, using the same shader.
+- Each has its own uniforms copy, with `uProgress` fixed at 0 and the rest shared: `scale` is random 0–2 and `normal` is random.
+- Over the whole page, the dust rotates 2π on both x and y (ScrollTrigger on body, top top → bottom bottom, scrub 1).
+
+### 6f. Post-processing (EffectComposer: RenderPass + ShaderPass "grain")
+
+- **Uniforms:**
+  - `uResolution`
+  - `uSize`: 300, or 200 / 120 / 80 / 40 below 1400 / 1020 / 768 / 540 px wide
+  - `dpr = min(devicePixelRatio, 2)`
+  - `uIntro`, `uTime`
+  - `uBg` #120f0b
+- **Formula:**
+  - `st = gl_FragCoord.xy / res`, then `st.y *= res.y / res.x`.
+  - Grid cell `ipos = floor(st × uSize)`.
+  - `dot = 1 − smoothstep(0.1, 0.3, length(ipos + 0.5 − st × uSize))`, divided by dpr², times `random(ipos × uTime)` (twinkling).
+  - `tcp = max(r, g)` of the scene colour.
+  - `out = mix(uBg + scene, uBg + dot × 0.15 × (dpr² − length(center − st)) × uIntro, 1 − smoothstep(0, 0.2, tcp))`, with `center = (0.5, 0.5 × aspect) × dpr`.
+- Result: a fine twinkling dot grid that fades toward the edges, visible only where the scene is dark. Alpha 1.
+
+## 7. Scroll system and object path
+
+- `ScrollSmoother.create({smooth: 1.5, speed: 1, smoothTouch: 0.2, effects: true})`, then `scrollTo(0, false)`.
+- `sectionH = innerHeight × 1.5`, or × 1.3 at ≤768px.
+- **Morph:** `gsap.to(uProgress, {value: 1, ease: "linear", scrollTrigger: {trigger: "#content", scrub: 1, start: "top top", end: "+=" + sectionH × 2}})`. The dome is complete when the expertise section reaches the top, and the column when the team section does.
+- **Object path:** timeline `Ql` with `scrollTrigger {trigger: "#content", scrub: 1, start: "top top", end: "+=" + sectionH × 2 × 7/6}`. It moves `cloud.position` with two power3.inOut tweens of duration 1:
+  - pavilion stop **(0, 2.45, 0)** → dome stop **(0, −1.1, 0)** → column stop **(5.3, −0.4, 0)**.
+  - All stops are multiplied by 0.5 at ≤768px.
+- **Anchor links:** `a[href^="#"]` (except dropdown ones) call `smoother.scrollTo(hash, true)`.
+- **Text reveals:** every `.words-splitted` is split with SplitText (chars and words; words get overflow hidden, chars inline-block).
+  - Chars start at `autoAlpha 0, y 100`.
+  - They animate to `y 0, rotate 0, autoAlpha 1` with `stagger {amount: data-amount / 2}`, ease power3.out.
+  - Triggered once at `top 90%` (`top 60%` at ≤768px).
+
+## 8. Loader and intro (one GSAP timeline, built when loading finishes)
+
+**Loading:**
+- After `document.fonts.ready`, `fitTitle()` runs and a progress step fires (25%).
+- The three images are then loaded and sampled, firing steps at 50%, 75% and 100%.
+- Each step runs `gsap.to("#counter", {duration: 1, innerText: n, snap: "innerText"})`.
+- The 100% tween's `onComplete` starts the intro. The counter counts up smoothly.
+
+**Intro timeline** (seconds from the start of the timeline):
+
+| t | What | Tween |
+|---|---|---|
+| 0 | Loader characters (split to chars) | to `y 200, autoAlpha 0`, 0.8 s, `back.in`, stagger amount 0.5. On complete the `#loader` is hidden. |
+| 0.5 | `#content` | `autoAlpha 1`, 0.5 s |
+| 0.5 | Camera | `position.z` 60 → 12, 3 s, Power4.easeOut |
+| 1.3 (after loader) | `uIntro` (particles) and grain `uIntro` | 0 → 1, 3 s, Power4.easeOut |
+| 1.75 | Title words (SplitText words and lines; lines overflow hidden, words inline-block) | from `y 200, rotate 15` to `0, 0`, 1 s each, stagger 0.1, Power4.easeOut. Title opacity set to 1 on start. |
+| 2.0 | Description characters | from `y 50, rotate 15, opacity 0` to `0, 0, 1`, 0.5 s, stagger amount 0.5, Power4.easeOut |
+| 2.0 | Header | from `opacity 0, y −50` to `1, 0`, 1 s, Power4.easeOut |
+
+Failsafe: if the page is still hidden 9 s after load and everything is built, force the header, content, title and description to opacity 1.
+
+## 9. Interactions
+
+**Marquees** (`.strip`):
+- The innerHTML is repeated 4×.
+- `gsap.to(strip, {keyframes: {xPercent: [0, −25]}, duration: data-duration (30 / 32 / 35 / 30 s), repeat: −1, ease: "none"})`. Rows with `data-direction="reverse"` run [−25, 0].
+- On `mouseenter`, a helper tween takes `timeScale` 1 → 0.15 over 0.5 s, power3.out. On `mouseleave` it reverses.
+
+**Menu:**
+- A paused timeline. `onStart` sets the dropdown to `autoAlpha 1`; `onReverseComplete` sets it to 0.
+- It adds `gsap.from(items, {duration: 0.5, ease: "back", autoAlpha: 0, y: −50, stagger: {amount: 0.2}})`.
+- Desktop: plays on `mouseenter` and reverses on `mouseleave`.
+- ≤768px: a click toggles it, and the timeline also fades the dropdown background from `rgba(12,10,7,0)` to `rgba(12,10,7,0.9)`.
+- Clicking an item scrolls to its hash and reverses the menu.
+
+**Mouse:**
+- On `mousemove`: `Ra = (2x/W − 1, −2y/H + 1)`. The `#cursor` dot is placed at the pointer.
+- `[data-cursor]` elements set `Oh` to their value and hide the glow sprite on enter, and restore 16 / 1 on leave.
+
+**List hover:** the white wipe with difference text (section 5).
+
+## 10. Responsive
+
+- **≤768px:**
+  - 25,000 particles at `uOpacity` 0.5, no glow sprite, no cursor dot.
+  - Object stops halved; scroll ranges use 1.3 × innerHeight.
+  - Reveals start at 60%; grain size 40–80.
+- **<1024px:** no 50vh gaps between sections. The dropdown becomes a full-screen panel with "close".
+- **Columns:** 1 / 2 / 4 at <768 / ≥768 / ≥1024.
+- **Hero title:** always one line, fitted to width and capped at 26% of the viewport height, so it never covers the pavilion on short landscape phones.
+- **Cloud:** scales down by `min(1, aspect/1.25, innerHeight/720)`.
+
+## 11. Reduced motion (`prefers-reduced-motion: reduce`)
+
+- No ScrollSmoother. The loader is hidden.
+- Header, content, title and description are shown at once. `uIntro = 1`, camera at z 12.
+- Marquee loops are paused.
+- The morph and the object path still follow the scroll directly (no scrub easing), interpolating linearly between the three stops.
+
+## 12. Acceptance checklist
+
+- **Loader:** "LITHO 0%" counts to 100%, then the letters drop away. Sand and terracotta dots fade in while the camera flies in from far away.
+- **Hero intro:**
+  - "BUILD WITH LIGHT" rises word by word, full width on one line, with WITH outlined.
+  - The description types in letter by letter and the header slides down.
+  - A dotted pavilion (roof slab, 4 visible columns, stepped plinth) floats above the title.
+- **Pointer:** moving the mouse tilts the view, and dots near the pointer scatter and swell. A small difference-blend dot follows the pointer and grows over links.
+- **Morph:** scrolling bursts the pavilion into a cloud that re-forms as the ribbed dome (oculus ring visible) under the "Our craft" marquee, then as the Ionic column beside "OUR MAKERS GUILD".
+- **Marquees:** "Our craft" alternates outline and solid copies and slows almost to a stop on hover. The three name rows run in alternating directions.
+- **Hover:** the list items get a white wipe with inverted text.
+- **Background:** a fine twinkling dot grain covers the dark areas, and 700 dust specks drift and rotate with the scroll.
+- **Layout:** nothing overflows horizontally from 320px phones to 2560px desktops.

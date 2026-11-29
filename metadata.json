@@ -1,0 +1,8 @@
+{
+  "name": "Meridian 404 — The Dead-Letter Switchboard",
+  "description": "An interactive shortwave and undersea cable switchboard for lost URLs. Serves true HTTP 404 responses, recovers deterministic operator broadcasts, guesses intended routes, and preserves a persistent guestbook of the lost.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
