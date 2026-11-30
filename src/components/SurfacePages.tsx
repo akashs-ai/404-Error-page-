@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import { ArrowUpRight, Radio, Search, ShieldCheck, Terminal } from 'lucide-react';
 import { KNOWN_ROUTES } from '../lib/signalEngine';
@@ -52,6 +52,8 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
   const [directoryQuery, setDirectoryQuery] = useState('');
   const [reduceMotion, setReduceMotion] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [lobbyIntroReady, setLobbyIntroReady] = useState(false);
+  const handleLobbyIntroRevealed = useCallback(() => setLobbyIntroReady(true), []);
 
   const isLobby = currentPath === '/';
 
@@ -70,7 +72,7 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [currentPath]);
 
   useEffect(() => {
     fetch('/api/stats')
@@ -92,21 +94,26 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#0b0a08] text-[#f5efe2] flex flex-col">
-        {!isLobby && (
-          <SurfaceHeader
-            currentPath={currentPath}
-            onNavigate={onNavigate}
-            onTest404={() => triggerReal404Navigation('/this-does-not-exist')}
-            scrolled={isScrolled}
-          />
-        )}
+        <SurfaceHeader
+          currentPath={currentPath}
+          onNavigate={onNavigate}
+          onTest404={() => triggerReal404Navigation('/this-does-not-exist')}
+          overlay={isLobby}
+          revealed={!isLobby || lobbyIntroReady}
+          scrolled={isScrolled}
+          className={`backdrop-blur-md border-b transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            isScrolled
+              ? 'bg-[#0b0a08]/78 border-[#f5efe2]/15 shadow-[0_12px_36px_rgba(0,0,0,0.42)]'
+              : isLobby
+                ? 'bg-transparent border-transparent shadow-none'
+                : 'bg-[#0b0a08]/55 border-transparent shadow-none'
+          }`}
+        />
 
         {isLobby && (
           <FernhollowValleyLobby
-            currentPath={currentPath}
-            onNavigate={onNavigate}
-            onTest404={() => triggerReal404Navigation('/this-does-not-exist')}
             reduceMotion={reduceMotion}
+            onIntroRevealed={handleLobbyIntroRevealed}
           >
             <div className="mx-auto max-w-6xl px-5 sm:px-8 py-12 sm:py-20 space-y-16">
               {/* Compact mobile sub-page strip */}
@@ -117,7 +124,7 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                 viewport={{ once: true, amount: 0.12 }}
                 transition={{ duration: 0.8, ease: 'easeOut' }}
                 className={`flex min-[821px]:hidden flex-wrap items-center gap-4 pb-4 border-b backdrop-blur-md transition-colors duration-500 font-manrope text-xs uppercase tracking-[0.14em] ${
-                  isScrolled ? 'border-[#f5efe2]/20' : 'border-[#f5efe2]/10'
+                  isScrolled ? 'border-[#f5efe2]/18' : 'border-transparent'
                 }`}
               >
                 <a

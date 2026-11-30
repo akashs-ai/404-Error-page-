@@ -45,12 +45,12 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Warm dark obsidian CRT background matching page tone
-      ctx.fillStyle = '#0c0a07';
+      // Deep midnight obsidian CRT background matching upgraded glass cards
+      ctx.fillStyle = '#09090c';
       ctx.fillRect(0, 0, width, height);
 
       // Etched warm hairline graticule
-      ctx.strokeStyle = 'rgba(244, 236, 226, 0.07)';
+      ctx.strokeStyle = 'rgba(230, 199, 156, 0.07)';
       ctx.lineWidth = 1;
       const cols = 8;
       const rows = 4;
@@ -70,7 +70,7 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
       }
 
       // Center axes
-      ctx.strokeStyle = 'rgba(244, 236, 226, 0.14)';
+      ctx.strokeStyle = 'rgba(250, 245, 236, 0.14)';
       ctx.beginPath();
       ctx.moveTo(0, height / 2);
       ctx.lineTo(width, height / 2);
@@ -83,8 +83,8 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
       const clampedOffset = Math.max(-0.5, Math.min(0.5, delta / 4));
       const targetX = width / 2 + clampedOffset * width;
       ctx.strokeStyle = isSecretChannel
-        ? 'rgba(224, 122, 82, 0.48)'
-        : 'rgba(217, 184, 146, 0.34)';
+        ? 'rgba(229, 141, 99, 0.52)'
+        : 'rgba(230, 199, 156, 0.36)';
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(targetX, 12);
@@ -92,17 +92,17 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Waveform trace (Sand-Gold #d9b892 when tuning/locked, Terracotta #e07a52 on Secret Channel)
+      // Waveform trace (Champagne Gold #e6c79c when tuning, Warm Ivory #faf5ec when locked, Ember Copper #e58d63 on Vault)
       const midY = height / 2;
       const amp = height * (0.14 + clarity * 0.21 + (morsePulse > 0 ? 0.05 : 0));
       const noiseScale = (1 - clarity) * (height * 0.16);
       const waveFreq = 0.02 + (frequency - 38) * 0.0028;
 
-      const traceColor = isSecretChannel ? '#e07a52' : isLocked ? '#f4ece2' : '#d9b892';
+      const traceColor = isSecretChannel ? '#e58d63' : isLocked ? '#faf5ec' : '#e6c79c';
       ctx.strokeStyle = traceColor;
-      ctx.lineWidth = isLocked || isSecretChannel ? 2.4 : 1.7;
+      ctx.lineWidth = isLocked || isSecretChannel ? 2.4 : 1.75;
       ctx.shadowColor = traceColor;
-      ctx.shadowBlur = isLocked || isSecretChannel ? 10 : 4;
+      ctx.shadowBlur = isLocked || isSecretChannel ? 12 : 5;
 
       ctx.beginPath();
       for (let x = 0; x <= width; x += 2) {
@@ -123,8 +123,8 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
       // Secondary ghost trace when close to lock
       if (clarity > 0.35) {
         ctx.strokeStyle = isSecretChannel
-          ? 'rgba(224, 122, 82, 0.26)'
-          : 'rgba(217, 184, 146, 0.26)';
+          ? 'rgba(229, 141, 99, 0.28)'
+          : 'rgba(230, 199, 156, 0.28)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let x = 0; x <= width; x += 4) {
@@ -163,7 +163,7 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
   };
 
   return (
-    <div className="relative rounded-lg border border-[#312820] bg-[#0c0a07] overflow-hidden">
+    <div className="relative rounded-xl border border-[#faf5ec]/12 bg-[#09090c] overflow-hidden ring-1 ring-inset ring-white/[0.04]">
       <canvas
         ref={canvasRef}
         onPointerMove={handlePointerMove}
@@ -171,16 +171,16 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
         aria-label={`Signal oscilloscope centered at ${frequency.toFixed(2)} megahertz`}
         className="block w-full h-44 sm:h-52 cursor-crosshair"
       />
-      <div className="pointer-events-none absolute top-2.5 left-3 right-3 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#b9a993]">
+      <div className="pointer-events-none absolute top-3 left-3.5 right-3.5 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#b8afa2]">
         <span className="truncate">
-          {isSecretChannel ? 'CH 40.40 // VAULT' : `SPAN 3.00 MHz · CLARITY ${Math.round(clarity * 100)}%`}
+          {isSecretChannel ? 'Channel 40.40 · Vault' : `Span 3.00 MHz · Clarity ${Math.round(clarity * 100)}%`}
         </span>
         {probe ? (
-          <span className="text-[#f4ece2] shrink-0">
+          <span className="text-[#faf5ec] shrink-0">
             {probe.xFreq.toFixed(2)} MHz · {probe.dbm.toFixed(1)} dBm
           </span>
         ) : (
-          <span className="shrink-0">HOVER TO PROBE</span>
+          <span className="shrink-0 text-[#8e8679]">Hover to probe</span>
         )}
       </div>
     </div>

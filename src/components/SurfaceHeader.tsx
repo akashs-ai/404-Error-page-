@@ -7,6 +7,7 @@ interface SurfaceHeaderProps {
   overlay?: boolean;
   revealed?: boolean;
   scrolled?: boolean;
+  className?: string;
 }
 
 const NAV_LINKS = [
@@ -23,6 +24,7 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
   overlay = false,
   revealed = true,
   scrolled: scrolledProp,
+  className,
 }) => {
   const [internalScrolled, setInternalScrolled] = useState(false);
 
@@ -38,30 +40,46 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
 
   const isScrolled = typeof scrolledProp === 'boolean' ? scrolledProp : internalScrolled;
 
+  const defaultSurfaceClasses = overlay
+    ? `backdrop-blur-md border-b transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        isScrolled
+          ? 'bg-[#0b0a08]/78 border-[#f5efe2]/15 shadow-[0_12px_36px_rgba(0,0,0,0.42)]'
+          : 'bg-transparent border-transparent shadow-none'
+      }`
+    : `backdrop-blur-md border-b transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        isScrolled
+          ? 'bg-[#0b0a08]/80 border-[#f5efe2]/15 shadow-[0_12px_36px_rgba(0,0,0,0.42)]'
+          : 'bg-[#0b0a08]/55 border-transparent shadow-none'
+      }`;
+
+  const surfaceClasses = className ?? defaultSurfaceClasses;
+
   if (overlay) {
     return (
       <header
-        className={`absolute top-0 left-0 right-0 z-30 pointer-events-none border-b transition-all duration-500 ease-out ${
-          revealed ? 'opacity-100' : 'opacity-0'
-        } ${
-          isScrolled
-            ? 'bg-[#060706]/45 backdrop-blur-md border-[#f5efe2]/14 shadow-[0_8px_30px_rgba(0,0,0,0.28)]'
-            : 'bg-transparent border-transparent'
-        }`}
+        className={`fixed top-0 left-0 right-0 z-40 ${
+          revealed ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        } ${surfaceClasses}`}
       >
-        <div className="w-full flex items-center justify-between py-[16px] px-[18px] min-[821px]:py-[calc(22*var(--u))] min-[821px]:px-[calc(44*var(--u))]">
+        <div
+          className={`w-full flex items-center justify-between px-[18px] min-[821px]:px-[calc(44*var(--u))] transition-[padding] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            isScrolled
+              ? 'py-[13px] min-[821px]:py-[calc(15*var(--u))]'
+              : 'py-[16px] min-[821px]:py-[calc(22*var(--u))]'
+          }`}
+        >
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('/');
             }}
-            className="pointer-events-auto font-manrope font-medium text-[20px] min-[821px]:text-[calc(26*var(--u))] tracking-[-0.02em] text-[#f5efe2] whitespace-nowrap shrink-0"
+            className="font-manrope font-medium text-[20px] min-[821px]:text-[calc(26*var(--u))] tracking-[-0.02em] text-[#f5efe2] whitespace-nowrap shrink-0 transition-opacity duration-300 hover:opacity-80"
           >
             Meridian 404
           </a>
 
-          <div className="pointer-events-auto flex items-center min-[821px]:gap-[calc(44*var(--u))] shrink-0">
+          <div className="flex items-center min-[821px]:gap-[calc(44*var(--u))] shrink-0">
             <nav
               aria-label="Station navigation"
               className="hidden min-[821px]:flex items-center gap-[calc(44*var(--u))] font-manrope text-[calc(14.5*var(--u))] font-medium uppercase tracking-[0.16em]"
@@ -98,19 +116,24 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
             </button>
           </div>
         </div>
+
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#d9b892]/40 to-transparent transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            isScrolled ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
       </header>
     );
   }
 
   return (
-    <header
-      className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-all duration-500 ease-out ${
-        isScrolled
-          ? 'bg-[#0b0a08]/88 border-[#f5efe2]/22 shadow-[0_12px_36px_rgba(0,0,0,0.45)]'
-          : 'bg-[#0b0a08]/68 border-[#f5efe2]/10'
-      }`}
-    >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-4 flex items-center justify-between gap-4 sm:gap-8">
+    <header className={`sticky top-0 z-40 ${surfaceClasses}`}>
+      <div
+        className={`mx-auto max-w-6xl px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8 transition-[padding] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isScrolled ? 'py-3' : 'py-4'
+        }`}
+      >
         <a
           href="/"
           onClick={(e) => {
@@ -163,7 +186,7 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
       <nav
         aria-label="Mobile station navigation"
         className={`flex md:hidden items-center justify-between gap-2 px-4 py-2.5 border-t font-manrope text-xs font-medium uppercase tracking-[0.12em] overflow-x-auto transition-colors duration-500 ${
-          isScrolled ? 'border-[#f5efe2]/14' : 'border-[#f5efe2]/8'
+          isScrolled ? 'border-[#f5efe2]/14' : 'border-transparent'
         }`}
       >
         {NAV_LINKS.map((item) => {
@@ -186,6 +209,13 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
           );
         })}
       </nav>
+
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#d9b892]/40 to-transparent transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isScrolled ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
     </header>
   );
 };

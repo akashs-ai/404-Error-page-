@@ -62,27 +62,61 @@
 /* Architectural stroke outline typography */
 .text-outline {
   color: transparent;
-  -webkit-text-stroke: 1px #f4ece2;
+  -webkit-text-stroke: 1px rgba(250, 245, 236, 0.55);
 }
 
 @media (min-width: 1024px) {
   .text-outline {
-    -webkit-text-stroke: 2px #f4ece2;
+    -webkit-text-stroke: 1.5px rgba(250, 245, 236, 0.55);
   }
 }
 
 .text-outline-accent {
   color: transparent;
-  -webkit-text-stroke: 1px #c47a52;
+  -webkit-text-stroke: 1px rgba(230, 199, 156, 0.85);
 }
 
 @media (min-width: 1024px) {
   .text-outline-accent {
-    -webkit-text-stroke: 2px #c47a52;
+    -webkit-text-stroke: 1.75px rgba(230, 199, 156, 0.85);
   }
 }
 
-/* Rising bone-cream wipe hover effect with mix-blend-mode: difference */
+/* Luminous brushed-champagne shimmer for hero 404 display numerals */
+@keyframes meridian-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.text-luxury-shimmer {
+  background: linear-gradient(
+    110deg,
+    #e6c79c 0%,
+    #faf5ec 28%,
+    #e58d63 52%,
+    #faf5ec 76%,
+    #e6c79c 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: meridian-shimmer 7s ease-in-out infinite;
+}
+
+.marquee-fade-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+}
+
+/* Rising warm-ivory wipe hover effect with mix-blend-mode: difference */
 .wipe-item {
   position: relative;
   overflow: hidden;
@@ -95,8 +129,8 @@
   right: -0.25rem;
   bottom: 0;
   top: 100%;
-  background: #f4ece2;
-  transition: top 0.55s cubic-bezier(0, 0, 0.2, 1);
+  background: #faf5ec;
+  transition: top 0.45s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 0;
 }
 
@@ -121,9 +155,9 @@ input[type="range"].meridian-slider {
 
 input[type="range"].meridian-slider::-webkit-slider-runnable-track {
   height: 6px;
-  background: #251e18;
-  border: 1px solid #3a2f25;
-  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(230, 199, 156, 0.14), rgba(229, 141, 99, 0.24), rgba(230, 199, 156, 0.14));
+  border: 1px solid rgba(250, 245, 236, 0.16);
+  border-radius: 999px;
 }
 
 input[type="range"].meridian-slider::-webkit-slider-thumb {
@@ -132,31 +166,32 @@ input[type="range"].meridian-slider::-webkit-slider-thumb {
   width: 18px;
   height: 28px;
   margin-top: -12px;
-  background: #f4ece2;
-  border: 2px solid #120f0b;
-  box-shadow: 0 0 0 1px #d9b892;
-  border-radius: 3px;
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  background: linear-gradient(180deg, #faf5ec 0%, #e6c79c 100%);
+  border: 2px solid #09090c;
+  box-shadow: 0 0 0 1px rgba(230, 199, 156, 0.75), 0 4px 14px rgba(230, 199, 156, 0.28);
+  border-radius: 5px;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;
 }
 
 input[type="range"].meridian-slider::-webkit-slider-thumb:hover {
   transform: scale(1.08);
+  box-shadow: 0 0 0 1px #faf5ec, 0 6px 18px rgba(230, 199, 156, 0.42);
 }
 
 input[type="range"].meridian-slider::-moz-range-track {
   height: 6px;
-  background: #251e18;
-  border: 1px solid #3a2f25;
-  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(230, 199, 156, 0.14), rgba(229, 141, 99, 0.24), rgba(230, 199, 156, 0.14));
+  border: 1px solid rgba(250, 245, 236, 0.16);
+  border-radius: 999px;
 }
 
 input[type="range"].meridian-slider::-moz-range-thumb {
   width: 18px;
   height: 28px;
-  background: #f4ece2;
-  border: 2px solid #120f0b;
-  box-shadow: 0 0 0 1px #d9b892;
-  border-radius: 3px;
+  background: linear-gradient(180deg, #faf5ec 0%, #e6c79c 100%);
+  border: 2px solid #09090c;
+  box-shadow: 0 0 0 1px rgba(230, 199, 156, 0.75), 0 4px 14px rgba(230, 199, 156, 0.28);
+  border-radius: 5px;
 }
 
 @media (prefers-reduced-motion: reduce) {

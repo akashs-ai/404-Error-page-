@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUpRight,
   Download,
+  Gamepad2,
   Home,
   Radio,
   Search,
@@ -24,6 +26,7 @@ import {
   VisitHistory,
 } from '../lib/signalEngine';
 import { DifferenceCursor } from './DifferenceCursor';
+import { OfflineArcadeDeck } from './OfflineArcadeDeck';
 import { OscilloscopeCanvas } from './OscilloscopeCanvas';
 import { ParticleField3D } from './ParticleField3D';
 import { SlowMarquee } from './SlowMarquee';
@@ -43,6 +46,19 @@ interface NotFoundExperienceProps {
 }
 
 const SECRET_FREQ = 40.4;
+const GUESTBOOK_CACHE_KEY = 'meridian404_cached_guestbook_v1';
+
+const LUXURY_EASE = [0.16, 1, 0.3, 1] as const;
+
+const CARD_SURFACE =
+  'relative overflow-hidden rounded-2xl border border-[#faf5ec]/12 bg-[#111014]/78 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.58)] ring-1 ring-inset ring-white/[0.05] transition-colors duration-300 hover:border-[#e6c79c]/26';
+
+const SECTION_REVEAL = {
+  initial: { opacity: 0, y: 36 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.1 },
+  transition: { duration: 0.75, ease: LUXURY_EASE },
+};
 
 export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPath, isOnline }) => {
   const [lang, setLang] = useState<LangCode>('en');
@@ -56,6 +72,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
   });
 
   const [audioOn, setAudioOn] = useState<boolean>(false);
+  const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const [reduceMotion, setReduceMotion] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
       return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -82,6 +99,10 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
   const [guestbookFeedback, setGuestbookFeedback] = useState<string | null>(null);
 
   const wasLockedRef = useRef(false);
+  const arcadePlayingRef = useRef(false);
+  const handleArcadePlayChange = useCallback((playing: boolean) => {
+    arcadePlayingRef.current = playing;
+  }, []);
 
   const distToTarget = Math.abs(frequency - profile.targetFreq);
   const distToSecret = Math.abs(frequency - SECRET_FREQ);
@@ -95,6 +116,13 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
   const transcriptDecoded = isLocked || forceDecoded;
 
   useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
     const history = recordLostVisit(profile.path, profile.targetFreq);
     setVisitHistory(history);
     if (history.secretUnlocked) {
@@ -104,11 +132,28 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
 
   useEffect(() => {
     let mounted = true;
+    try {
+      const cached = window.localStorage.getItem(GUESTBOOK_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached) as GuestbookEntry[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setEntries(parsed);
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+
     fetch('/api/guestbook')
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Failed'))))
       .then((data) => {
         if (mounted && Array.isArray(data.entries)) {
           setEntries(data.entries);
+          try {
+            window.localStorage.setItem(GUESTBOOK_CACHE_KEY, JSON.stringify(data.entries));
+          } catch {
+            // Ignore storage write errors
+          }
         }
       })
       .catch(() => undefined)
@@ -195,6 +240,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (arcadePlayingRef.current) return;
       const target = e.target as HTMLElement | null;
       const isInput =
         target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable;
@@ -261,6 +307,11 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
       } else {
         if (Array.isArray(data.entries)) {
           setEntries(data.entries);
+          try {
+            window.localStorage.setItem(GUESTBOOK_CACHE_KEY, JSON.stringify(data.entries));
+          } catch {
+            // Ignore storage write errors
+          }
         }
         setNote('');
         setGuestbookFeedback('Entry stamped onto the station log.');
@@ -273,711 +324,895 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
   };
 
   return (
-    <div className="relative min-h-screen bg-[#120f0b] text-[#f4ece2] flex flex-col">
-      {/* 60,000-Particle Morphing WebGL Sculptures + Twinkling Grain Shader */}
-      <ParticleField3D
-        clarity={clarity}
-        isLocked={isLocked}
-        isSecretChannel={isSecretChannel}
-        reduceMotion={reduceMotion}
-        pulseSignal={particlePulse}
-        shapeOverride={shapeOverride}
-      />
+    <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
+      <div className="relative min-h-screen bg-[#09090c] text-[#faf5ec] font-manrope flex flex-col">
+        {/* Subtle Warm Atmospheric Radial Halos behind the 3D Sculpture */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_55%_42%_at_50%_18%,rgba(230,199,156,0.065)_0%,rgba(9,9,12,0)_72%),radial-gradient(ellipse_48%_40%_at_82%_84%,rgba(229,141,99,0.05)_0%,rgba(9,9,12,0)_70%)]"
+        />
 
-      {/* 16px Difference-Blend Cursor Dot (Desktop fine pointer) */}
-      <DifferenceCursor enabled={!reduceMotion} />
+        {/* 60,000-Particle Morphing WebGL Sculptures + Twinkling Grain Shader */}
+        <ParticleField3D
+          clarity={clarity}
+          isLocked={isLocked}
+          isSecretChannel={isSecretChannel}
+          reduceMotion={reduceMotion}
+          pulseSignal={particlePulse}
+          shapeOverride={shapeOverride}
+        />
 
-      {/* Solid Charcoal Top Escape & Utility Bar */}
-      <header className="relative z-30 border-b border-[#2b231b] bg-[#0c0a07]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Radio className="w-4 h-4 text-[#c47a52] shrink-0" aria-hidden="true" />
-            <a
-              href="/"
-              data-cursor="220"
-              className="font-display text-base sm:text-lg font-semibold uppercase tracking-wide text-[#f4ece2] whitespace-nowrap"
-            >
-              {t.stationName}
-            </a>
-            <span aria-hidden="true" className="text-[#594b3e] hidden sm:inline">
-              ·
-            </span>
-            <span className="font-mono text-xs text-[#c47a52] whitespace-nowrap hidden sm:inline tabular-nums">
-              {t.statusTag}
-            </span>
-          </div>
+        {/* 16px Difference-Blend Cursor Dot (Desktop fine pointer) */}
+        <DifferenceCursor enabled={!reduceMotion} />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="Language selection"
-              className="flex items-center rounded-md border border-[#30271e] bg-[#120f0b] p-0.5"
-            >
-              {(['en', 'hi', 'ja'] as LangCode[]).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  data-cursor="60"
-                  onClick={() => {
-                    setLang(code);
-                    audioEngine.playRelayClick();
-                  }}
-                  aria-pressed={lang === code}
-                  className={`px-2.5 py-1.5 text-xs font-medium rounded transition-colors duration-150 whitespace-nowrap cursor-pointer ${
-                    lang === code
-                      ? 'bg-[#f4ece2] text-[#120f0b]'
-                      : 'text-[#b9a993] hover:text-[#f4ece2]'
-                  }`}
-                >
-                  {TRANSLATIONS[code].label}
-                </button>
-              ))}
+        {/* Frosted Luxury Sticky Top Escape & Utility Bar */}
+        <header
+          className={`sticky top-0 z-30 backdrop-blur-md border-b transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            isScrolled
+              ? 'bg-[#09090c]/82 border-[#faf5ec]/14 shadow-[0_12px_36px_rgba(0,0,0,0.48)]'
+              : 'bg-[#09090c]/48 border-transparent shadow-none'
+          }`}
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Radio className="w-4 h-4 text-[#e58d63] shrink-0" aria-hidden="true" />
+              <a
+                href="/"
+                data-cursor="220"
+                className="font-manrope text-base sm:text-lg font-medium tracking-[-0.02em] text-[#faf5ec] hover:opacity-80 transition-opacity whitespace-nowrap"
+              >
+                {t.stationName}
+              </a>
+              <span aria-hidden="true" className="text-[#faf5ec]/20 hidden sm:inline">
+                ·
+              </span>
+              <span className="font-mono text-xs text-[#e6c79c] whitespace-nowrap hidden sm:inline tabular-nums">
+                {t.statusTag}
+              </span>
             </div>
 
-            <button
-              type="button"
-              data-cursor="80"
-              onClick={handleToggleAudio}
-              aria-pressed={audioOn}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
-                audioOn
-                  ? 'border-[#d9b892] bg-[#241d15] text-[#f4ece2]'
-                  : 'border-[#30271e] bg-[#120f0b] text-[#b9a993] hover:text-[#f4ece2]'
-              }`}
-            >
-              {audioOn ? (
-                <Volume2 className="w-3.5 h-3.5 shrink-0 text-[#d9b892]" aria-hidden="true" />
-              ) : (
-                <VolumeX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>{audioOn ? t.audioActive : t.audioMuted}</span>
-            </button>
-
-            <button
-              type="button"
-              data-cursor="80"
-              onClick={() => setReduceMotion((r) => !r)}
-              aria-pressed={reduceMotion}
-              className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
-                reduceMotion
-                  ? 'border-[#d9b892] bg-[#241d15] text-[#f4ece2]'
-                  : 'border-[#30271e] bg-[#120f0b] text-[#b9a993] hover:text-[#f4ece2]'
-              }`}
-            >
-              {reduceMotion ? t.calmOn : t.calmOff}
-            </button>
-
-            <a
-              href="/"
-              data-cursor="110"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-md bg-[#f4ece2] text-[#120f0b] hover:bg-[#d9b892] transition-colors duration-150 whitespace-nowrap shrink-0"
-            >
-              <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.returnHome}</span>
-            </a>
-          </div>
-        </div>
-      </header>
-
-      {!isOnline && (
-        <div
-          role="status"
-          className="relative z-20 border-b border-[#3f2c22] bg-[#211712] px-4 py-2 text-center text-xs font-mono text-[#e09876]"
-        >
-          {t.offlineBanner}
-        </div>
-      )}
-
-      <main className="relative z-10 flex-1">
-        {/* CHAPTER 1: Open Upper Stage for 3D Beacon Sculpture + Grounded Hero Lockup Below */}
-        <section
-          aria-labelledby="lost-route-heading"
-          className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 pb-16 min-h-[88vh] flex flex-col justify-between"
-        >
-          {/* Top Coordinate Strip + 3D Form Control */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-mono text-xs text-[#d9b892] tabular-nums">
-              {t.statusTag} · {profile.trunkCode} · {profile.sectorName}
-            </p>
-
-            <div
-              role="group"
-              aria-label="3D Particle Sculpture Mode"
-              className="flex items-center gap-1 rounded-md border border-[#2f261d] bg-[#18130e] p-1 text-[11px] font-mono"
-            >
-              {[
-                { label: 'Scroll Morph', val: null },
-                { label: 'Beacon', val: 0 },
-                { label: 'Dome', val: 0.5 },
-                { label: 'Column', val: 1 },
-              ].map((opt) => {
-                const active = shapeOverride === opt.val;
-                return (
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="Language selection"
+                className="flex items-center rounded-lg border border-[#faf5ec]/12 bg-[#111014]/80 p-0.5"
+              >
+                {(['en', 'hi', 'ja'] as LangCode[]).map((code) => (
                   <button
-                    key={opt.label}
+                    key={code}
                     type="button"
                     data-cursor="60"
                     onClick={() => {
-                      setShapeOverride(opt.val);
-                      setParticlePulse((p) => p + 1);
+                      setLang(code);
+                      audioEngine.playRelayClick();
                     }}
-                    className={`px-2.5 py-1 rounded transition-colors cursor-pointer whitespace-nowrap ${
-                      active
-                        ? 'bg-[#d9b892] text-[#120f0b] font-semibold'
-                        : 'text-[#b9a993] hover:text-[#f4ece2]'
+                    aria-pressed={lang === code}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                      lang === code
+                        ? 'bg-[#faf5ec] text-[#0c0b0e]'
+                        : 'text-[#b8afa2] hover:text-[#faf5ec]'
                     }`}
                   >
-                    {opt.label}
+                    {TRANSLATIONS[code].label}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+
+              <button
+                type="button"
+                data-cursor="80"
+                onClick={handleToggleAudio}
+                aria-pressed={audioOn}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                  audioOn
+                    ? 'border-[#e6c79c]/50 bg-[#1e1a15]/90 text-[#faf5ec]'
+                    : 'border-[#faf5ec]/12 bg-[#111014]/80 text-[#c8bfb0] hover:border-[#faf5ec]/25 hover:text-[#faf5ec]'
+                }`}
+              >
+                {audioOn ? (
+                  <Volume2 className="w-3.5 h-3.5 shrink-0 text-[#e6c79c]" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>{audioOn ? t.audioActive : t.audioMuted}</span>
+              </button>
+
+              <button
+                type="button"
+                data-cursor="80"
+                onClick={() => setReduceMotion((r) => !r)}
+                aria-pressed={reduceMotion}
+                className={`px-3 py-2 text-xs font-medium rounded-lg border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                  reduceMotion
+                    ? 'border-[#e6c79c]/50 bg-[#1e1a15]/90 text-[#faf5ec]'
+                    : 'border-[#faf5ec]/12 bg-[#111014]/80 text-[#c8bfb0] hover:border-[#faf5ec]/25 hover:text-[#faf5ec]'
+                }`}
+              >
+                {reduceMotion ? t.calmOn : t.calmOff}
+              </button>
+
+              <a
+                href="/"
+                data-cursor="110"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-full bg-[#faf5ec] text-[#0c0b0e] hover:bg-[#e6c79c] transition-colors duration-200 whitespace-nowrap shrink-0 shadow-[0_4px_18px_rgba(250,245,236,0.14)]"
+              >
+                <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{t.returnHome}</span>
+              </a>
             </div>
           </div>
 
-          {/* Unobstructed Open Viewport Stage for the 3D Pavilion Beacon */}
-          <div className="h-[26vh] sm:h-[36vh] pointer-events-none" aria-hidden="true" />
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#e6c79c]/40 to-transparent transition-opacity duration-500 ${
+              isScrolled ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </header>
 
-          {/* Grounded Lower Hero Block (Never collides with 3D sculpture above) */}
-          <div className="space-y-7 pt-6 border-t border-[#2b231b]">
-            <div className="space-y-3">
+        {!isOnline && (
+          <div
+            role="status"
+            className="relative z-20 border-b border-[#e58d63]/25 bg-[#1b120e]/90 backdrop-blur-md px-4 py-2 text-center text-xs font-mono text-[#e58d63] flex flex-wrap items-center justify-center gap-3"
+          >
+            <span>{t.offlineBanner}</span>
+            <a
+              href="#offline-arcade"
+              className="text-[#faf5ec] underline underline-offset-4 decoration-[#e6c79c]/60 hover:text-[#e6c79c]"
+            >
+              Play Offline Games
+            </a>
+          </div>
+        )}
+
+        <main className="relative z-10 flex-1">
+          {/* CHAPTER 1: Open Upper Stage for 3D Beacon Sculpture + Animated Editorial Hero */}
+          <section
+            aria-labelledby="lost-route-heading"
+            className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 pb-16 min-h-[88vh] flex flex-col justify-between"
+          >
+            {/* Top Coordinate Strip + 3D Form Control */}
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: LUXURY_EASE }}
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
+              <p className="font-mono text-xs text-[#e6c79c]/90 tabular-nums tracking-[0.04em]">
+                {t.statusTag} · {profile.trunkCode} · {profile.sectorName}
+              </p>
+
               <div
-                aria-hidden="true"
-                className="font-display font-bold uppercase leading-[0.88] tracking-tight text-[clamp(2.75rem,9.5vw,6.75rem)] text-[#f4ece2] select-none"
+                role="group"
+                aria-label="3D Particle Sculpture Mode"
+                className="flex items-center gap-1 rounded-xl border border-[#faf5ec]/12 bg-[#111014]/75 backdrop-blur-md p-1 text-[11px] font-mono"
               >
-                SIGNAL <span className="text-outline-accent">404</span> LOST
+                {[
+                  { label: 'Scroll Morph', val: null },
+                  { label: 'Beacon', val: 0 },
+                  { label: 'Dome', val: 0.5 },
+                  { label: 'Column', val: 1 },
+                ].map((opt) => {
+                  const active = shapeOverride === opt.val;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      data-cursor="60"
+                      onClick={() => {
+                        setShapeOverride(opt.val);
+                        setParticlePulse((p) => p + 1);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[#e6c79c] text-[#0c0b0e] font-semibold'
+                          : 'text-[#b8afa2] hover:text-[#faf5ec]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.div>
+
+            {/* Unobstructed Open Viewport Stage for the 3D Pavilion Beacon */}
+            <div className="h-[24vh] sm:h-[34vh] pointer-events-none" aria-hidden="true" />
+
+            {/* Grounded Lower Hero Block with Split-Word Masked Typography Reveal */}
+            <div className="space-y-8 pt-7 border-t border-[#faf5ec]/10">
+              <div className="space-y-4">
+                <div
+                  aria-hidden="true"
+                  className="font-valley font-normal leading-[0.9] tracking-[-0.02em] text-[clamp(3.25rem,10vw,7.25rem)] text-[#faf5ec] select-none flex flex-wrap items-baseline gap-x-4 sm:gap-x-6"
+                >
+                  <span className="overflow-hidden inline-block pb-1">
+                    <motion.span
+                      initial={{ y: '105%', opacity: 0 }}
+                      animate={{ y: '0%', opacity: 1 }}
+                      transition={{ duration: 0.85, delay: 0.04, ease: LUXURY_EASE }}
+                      className="inline-block"
+                    >
+                      Signal
+                    </motion.span>
+                  </span>
+                  <span className="overflow-hidden inline-block pb-1">
+                    <motion.span
+                      initial={{ y: '105%', opacity: 0 }}
+                      animate={{ y: '0%', opacity: 1 }}
+                      transition={{ duration: 0.88, delay: 0.14, ease: LUXURY_EASE }}
+                      className={`inline-block tabular-nums ${
+                        reduceMotion ? 'text-[#e6c79c]' : 'text-luxury-shimmer'
+                      }`}
+                    >
+                      404
+                    </motion.span>
+                  </span>
+                  <span className="overflow-hidden inline-block pb-1">
+                    <motion.span
+                      initial={{ y: '105%', opacity: 0 }}
+                      animate={{ y: '0%', opacity: 1 }}
+                      transition={{ duration: 0.9, delay: 0.24, ease: LUXURY_EASE }}
+                      className="inline-block text-outline-accent"
+                    >
+                      Lost
+                    </motion.span>
+                  </span>
+                </div>
+
+                <motion.h1
+                  id="lost-route-heading"
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.72, delay: 0.28, ease: LUXURY_EASE }}
+                  className="font-valley text-2xl sm:text-3xl lg:text-[34px] font-normal tracking-[-0.01em] text-[#faf5ec] leading-snug max-w-3xl"
+                >
+                  {t.headlinePrefix}{' '}
+                  <code className="font-mono text-[0.78em] text-[#e6c79c] bg-[#faf5ec]/[0.06] border border-[#e6c79c]/20 rounded-md px-2 py-0.5 break-all">
+                    {profile.path}
+                  </code>{' '}
+                  {t.headlineSuffix}
+                </motion.h1>
               </div>
 
-              <h1
-                id="lost-route-heading"
-                className="font-display text-2xl sm:text-3xl font-semibold uppercase tracking-wide text-[#f4ece2]"
-              >
-                {t.headlinePrefix}{' '}
-                <code className="font-mono text-[0.82em] normal-case text-[#d9b892] break-all">
-                  {profile.path}
-                </code>{' '}
-                {t.headlineSuffix}
-              </h1>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                {/* Left: Human Explanation, Escape Actions, and Visit Memory */}
+                <motion.div
+                  initial={{ opacity: 0, y: 22 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.75, delay: 0.36, ease: LUXURY_EASE }}
+                  className="lg:col-span-6 space-y-6"
+                >
+                  <p className="text-[15px] sm:text-base text-[#d4cbbd] leading-[1.7] max-w-xl">
+                    {t.explanation}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <motion.a
+                      href="/"
+                      data-cursor="110"
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.98 }}
+                      transition={{ duration: 0.2, ease: LUXURY_EASE }}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-full bg-[#faf5ec] text-[#0c0b0e] hover:bg-[#e6c79c] transition-colors duration-200 whitespace-nowrap shadow-[0_8px_24px_rgba(250,245,236,0.16)]"
+                    >
+                      <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{t.returnHome}</span>
+                    </motion.a>
+                    <motion.button
+                      type="button"
+                      data-cursor="100"
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.98 }}
+                      transition={{ duration: 0.2, ease: LUXURY_EASE }}
+                      onClick={handleGoBack}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-full border border-[#faf5ec]/18 bg-[#111014]/75 backdrop-blur-md text-[#faf5ec] hover:border-[#e6c79c]/60 transition-colors duration-200 whitespace-nowrap cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{t.goBack}</span>
+                    </motion.button>
+                    <motion.a
+                      href="#offline-arcade"
+                      data-cursor="90"
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.98 }}
+                      transition={{ duration: 0.2, ease: LUXURY_EASE }}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-full border border-[#e6c79c]/45 bg-[#1b1713]/85 backdrop-blur-md text-[#faf5ec] hover:border-[#faf5ec] hover:bg-[#241e18] transition-colors whitespace-nowrap"
+                    >
+                      <Gamepad2 className="w-4 h-4 shrink-0 text-[#e6c79c]" aria-hidden="true" />
+                      <span>Play Offline Games</span>
+                    </motion.a>
+                    <a
+                      href="#receiver-deck"
+                      data-cursor="80"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-mono rounded-full border border-[#faf5ec]/12 bg-[#111014]/60 text-[#e6c79c] hover:border-[#faf5ec]/40 hover:text-[#faf5ec] transition-colors whitespace-nowrap"
+                    >
+                      <span>Tune Receiver</span>
+                      <ArrowDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    </a>
+                  </div>
+
+                  {visitHistory && (
+                    <div className="pt-4 border-t border-[#faf5ec]/10 space-y-2">
+                      <p className="text-xs font-mono text-[#b8afa2]">
+                        {visitHistory.count <= 1
+                          ? t.visitMemoryFirst
+                          : `${t.visitMemoryRepeat} ${visitHistory.count}`}
+                      </p>
+                      {visitHistory.recentPaths.length > 1 && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-mono">
+                          <span className="text-[#8e8679]">{t.priorDetoursLabel}:</span>
+                          {visitHistory.recentPaths.slice(0, 4).map((item) => (
+                            <button
+                              key={item.path}
+                              type="button"
+                              onClick={() => {
+                                setSweepActive(false);
+                                setFrequency(item.freq);
+                                audioEngine.playRelayClick();
+                              }}
+                              className="text-[#e6c79c] hover:text-[#faf5ec] underline decoration-[#e6c79c]/45 hover:decoration-[#faf5ec] underline-offset-4 transition-colors cursor-pointer tabular-nums"
+                            >
+                              {item.path} ({item.freq.toFixed(2)} MHz)
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </motion.div>
+
+                {/* Right: Smoked-Obsidian Glass Route Recovery Card */}
+                <motion.div
+                  initial={{ opacity: 0, y: 26 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.78, delay: 0.42, ease: LUXURY_EASE }}
+                  className={`lg:col-span-6 p-6 sm:p-7 space-y-5 ${CARD_SURFACE}`}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e6c79c]/45 to-transparent"
+                  />
+
+                  <div className="space-y-1.5">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b8cca9]">
+                      Route Recovery
+                    </p>
+                    <h2 className="font-valley text-2xl sm:text-[26px] font-normal tracking-[-0.01em] text-[#faf5ec]">
+                      {t.suggestedPatchTitle}
+                    </h2>
+                    {suggestions.length === 0 && (
+                      <p className="text-xs text-[#b8afa2]">{t.noExactGuess}</p>
+                    )}
+                  </div>
+
+                  {suggestions.length > 0 && (
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {suggestions.map(({ route, reason }) => (
+                        <li key={route.path}>
+                          <motion.a
+                            href={route.path}
+                            data-cursor="90"
+                            whileHover={{ y: -2 }}
+                            transition={{ duration: 0.2, ease: LUXURY_EASE }}
+                            className="group flex items-center justify-between gap-3 rounded-xl border border-[#faf5ec]/12 bg-[#0b0a0e]/85 px-4 py-3 hover:border-[#e6c79c]/55 transition-colors duration-200"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-sm font-semibold text-[#e6c79c]">
+                                  {route.path}
+                                </span>
+                                <span className="text-xs text-[#faf5ec] truncate">
+                                  {route.title}
+                                </span>
+                              </div>
+                              <p className="text-xs text-[#a79e91] truncate mt-0.5">{reason}</p>
+                            </div>
+                            <ArrowUpRight
+                              className="w-4 h-4 text-[#a79e91] group-hover:text-[#e6c79c] shrink-0 transition-colors"
+                              aria-hidden="true"
+                            />
+                          </motion.a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <div className="pt-4 border-t border-[#faf5ec]/10 space-y-3">
+                    <div className="relative">
+                      <Search
+                        className="w-4 h-4 text-[#8e8679] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="route-search"
+                        type="search"
+                        value={routeSearch}
+                        onChange={(e) => setRouteSearch(e.target.value)}
+                        placeholder={t.searchPlaceholder}
+                        aria-label={t.searchPlaceholder}
+                        className="w-full rounded-xl border border-[#faf5ec]/14 bg-[#0b0a0e]/90 pl-10 pr-3.5 py-2.5 text-sm text-[#faf5ec] placeholder:text-[#7e776c] focus:border-[#e6c79c]/60 focus:outline-none transition-colors"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {filteredRoutes.map((route) => (
+                        <a
+                          key={route.path}
+                          href={route.path}
+                          data-cursor="70"
+                          className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-3.5 py-2.5 text-xs block"
+                        >
+                          <div className="wipe-item-inner flex flex-col">
+                            <span className="font-mono font-semibold text-[#faf5ec] truncate">
+                              {route.path}
+                            </span>
+                            <span className="text-[#b8afa2] truncate mt-0.5">{route.title}</span>
+                          </div>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
             </div>
+          </section>
 
+          {/* Soft-Masked Editorial Marquee Band */}
+          <div className="border-y border-[#faf5ec]/10 bg-[#0b0a0e]/85 backdrop-blur-md py-6">
+            <SlowMarquee
+              duration={32}
+              reduceMotion={reduceMotion}
+              className="text-4xl sm:text-6xl lg:text-[68px] leading-none"
+              items={[
+                { text: 'HTTP 404', outlined: true },
+                { text: 'Carrier Lost', outlined: false },
+                { text: 'Sweep the Receiver', outlined: true },
+                { text: '40.40 MHz', outlined: false },
+              ]}
+            />
+          </div>
+
+          {/* CHAPTER 2: Sub-Band Receiver Deck & Recovered Dispatch */}
+          <motion.section
+            {...SECTION_REVEAL}
+            id="receiver-deck"
+            aria-labelledby="receiver-heading"
+            className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 sm:pt-24 pb-12"
+          >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Left: Human Explanation, Escape Actions, and Visit Memory */}
-              <div className="lg:col-span-6 space-y-5">
-                <p className="text-sm sm:text-base text-[#d9ccb9] leading-relaxed max-w-xl">
-                  {t.explanation}
-                </p>
+              {/* Left: Sub-Band Receiver Glass Console */}
+              <div className={`lg:col-span-7 p-6 sm:p-8 space-y-6 ${CARD_SURFACE}`}>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e6c79c]/40 to-transparent"
+                />
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="font-mono text-xs text-[#b8cca9] tracking-[0.04em]">
+                      {profile.sectorName} · {profile.tapeTimestamp}
+                    </p>
+                    <h2
+                      id="receiver-heading"
+                      className="font-valley text-3xl sm:text-[36px] font-normal tracking-[-0.012em] text-[#faf5ec] leading-tight"
+                    >
+                      {t.receiverTitle}
+                    </h2>
+                  </div>
+
+                  <div className="text-right">
+                    <div className="font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#faf5ec]">
+                      {frequency.toFixed(2)}{' '}
+                      <span className="text-xs font-normal text-[#b8afa2]">MHz</span>
+                    </div>
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className={`font-mono text-xs tabular-nums mt-0.5 ${
+                        isSecretChannel
+                          ? 'text-[#e58d63]'
+                          : isLocked
+                            ? 'text-[#b8cca9]'
+                            : 'text-[#e6c79c]'
+                      }`}
+                    >
+                      {isSecretChannel
+                        ? `◆ ${t.secretChannelUnlocked}`
+                        : isLocked
+                          ? `● ${t.signalLocked}`
+                          : `▲ ${t.signalDrifting} · ${t.targetHint} ${profile.targetFreq.toFixed(2)} MHz`}
+                    </div>
+                  </div>
+                </div>
+
+                <OscilloscopeCanvas
+                  frequency={frequency}
+                  targetFrequency={isSecretChannel ? SECRET_FREQ : profile.targetFreq}
+                  clarity={clarity}
+                  isLocked={isLocked}
+                  isSecretChannel={isSecretChannel}
+                  reduceMotion={reduceMotion}
+                  morsePulse={morsePulse}
+                />
+
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#9b9284]">
+                    <span>38.00 MHz</span>
+                    <button
+                      type="button"
+                      data-cursor="60"
+                      onClick={() => {
+                        setSweepActive(false);
+                        setFrequency(SECRET_FREQ);
+                        audioEngine.playRelayClick();
+                      }}
+                      className="hover:text-[#e58d63] transition-colors cursor-pointer"
+                      title="Jump to 40.40 MHz"
+                    >
+                      40.40
+                    </button>
+                    <span>43.00 MHz</span>
+                    <span>48.00 MHz</span>
+                  </div>
+
+                  <label htmlFor="frequency-tuner" className="sr-only">
+                    Tune receiver frequency in megahertz
+                  </label>
+                  <input
+                    id="frequency-tuner"
+                    type="range"
+                    min={38}
+                    max={48}
+                    step={0.05}
+                    value={frequency}
+                    onChange={(e) => {
+                      setSweepActive(false);
+                      setFrequency(parseFloat(e.target.value));
+                    }}
+                    className="meridian-slider w-full"
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-cursor="60"
+                        onClick={() => handleStepFreq(-0.05)}
+                        className="px-3.5 py-2 text-xs font-mono tabular-nums rounded-lg border border-[#faf5ec]/14 bg-[#0b0a0e]/85 text-[#faf5ec] hover:border-[#e6c79c]/60 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {t.stepDown}
+                      </button>
+                      <button
+                        type="button"
+                        data-cursor="60"
+                        onClick={() => handleStepFreq(0.05)}
+                        className="px-3.5 py-2 text-xs font-mono tabular-nums rounded-lg border border-[#faf5ec]/14 bg-[#0b0a0e]/85 text-[#faf5ec] hover:border-[#e6c79c]/60 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {t.stepUp}
+                      </button>
+                      <button
+                        type="button"
+                        data-cursor="90"
+                        onClick={() => {
+                          audioEngine.playRelayClick();
+                          setSweepActive(true);
+                        }}
+                        className="px-4 py-2 text-xs font-semibold rounded-full bg-[#e6c79c] text-[#0c0b0e] hover:bg-[#faf5ec] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {t.autoSweep}
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-cursor="80"
+                      onClick={handleMorseTap}
+                      className="px-3.5 py-2 text-xs font-mono rounded-lg border border-[#e58d63]/35 bg-[#0b0a0e]/85 text-[#faf5ec] hover:border-[#e58d63] hover:text-[#e58d63] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {t.morseKeyLabel} {morseTaps > 0 && !vaultUnlocked ? `(${morseTaps}/3)` : ''}
+                    </button>
+                  </div>
+                </div>
+
+                <AnimatePresence>
+                  {vaultUnlocked && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.45, ease: LUXURY_EASE }}
+                      className="rounded-xl border border-[#e58d63]/40 bg-[#1c1310]/85 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-xs font-mono text-[#e58d63]">
+                          <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t.secretChannelUnlocked}</span>
+                        </div>
+                        <p className="text-sm text-[#faf5ec] leading-relaxed">
+                          &ldquo;{profile.operatorQuote}&rdquo;
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-cursor="80"
+                        onClick={() => downloadSignalReceiptSVG(profile, visitHistory?.count || 1)}
+                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-full border border-[#e6c79c]/45 bg-[#0b0a0e] text-[#faf5ec] hover:border-[#faf5ec] transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+                      >
+                        <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{t.downloadKeepsake}</span>
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Right: Recovered Operator Dispatch with Animated Decode Cascade */}
+              <div className={`lg:col-span-5 p-6 sm:p-8 space-y-6 ${CARD_SURFACE}`}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className="font-valley text-2xl sm:text-[28px] font-normal tracking-[-0.012em] text-[#faf5ec]">
+                    {t.transcriptTitle}
+                  </h3>
+                  <span
+                    className={`font-mono text-xs tracking-[0.08em] ${
+                      transcriptDecoded ? 'text-[#b8cca9]' : 'text-[#9b9284]'
+                    }`}
+                  >
+                    {transcriptDecoded ? 'Decoded' : 'Scrambled'}
+                  </span>
+                </div>
+
+                <AnimatePresence mode="wait">
+                  {transcriptDecoded ? (
+                    <motion.div
+                      key="decoded"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.35 }}
+                      className="space-y-3 font-mono text-xs sm:text-[13px] leading-relaxed text-[#e9e0d3] bg-[#0b0a0e]/85 border border-[#e6c79c]/22 rounded-xl p-5"
+                    >
+                      {profile.fragments.map((line, i) => (
+                        <motion.p
+                          key={i}
+                          initial={{ opacity: 0, y: 10, filter: 'blur(5px)' }}
+                          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                          transition={{
+                            duration: 0.55,
+                            delay: i * 0.12,
+                            ease: LUXURY_EASE,
+                          }}
+                        >
+                          {line}
+                        </motion.p>
+                      ))}
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="scrambled"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.25 }}
+                      className="space-y-4 bg-[#0b0a0e]/85 border border-[#faf5ec]/10 rounded-xl p-5"
+                    >
+                      <p className="text-sm text-[#c8bfb0] leading-relaxed">
+                        {t.transcriptLockedHint}
+                      </p>
+                      <div
+                        className="font-mono text-xs text-[#7c7468] select-none tracking-wider"
+                        aria-hidden="true"
+                      >
+                        ..-. --- .-. / -.-. .- -... .-.. . / {profile.trunkCode} / ... --- ...
+                      </div>
+                      <button
+                        type="button"
+                        data-cursor="80"
+                        onClick={() => setForceDecoded(true)}
+                        className="px-4 py-2 text-xs font-medium rounded-full border border-[#faf5ec]/20 text-[#faf5ec] hover:border-[#e6c79c] hover:text-[#e6c79c] transition-colors cursor-pointer"
+                      >
+                        {t.revealTranscript}
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <div className="pt-4 border-t border-[#faf5ec]/10 space-y-3">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#9b9284]">
+                    Switchboard Diagnostics
+                  </p>
+                  <ul className="space-y-2.5 text-sm">
+                    <li className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setParticlePulse((p) => p + 1)}
+                        className="wipe-item-inner w-full flex items-center justify-between text-left cursor-pointer text-[#e6ddd0]"
+                      >
+                        <span>Emit Sonar Particle Pulse</span>
+                        <span className="font-mono text-xs">Trigger</span>
+                      </button>
+                    </li>
+                    <li className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-4 py-3">
+                      <a
+                        href="/archive"
+                        className="wipe-item-inner w-full flex items-center justify-between text-[#e6ddd0]"
+                      >
+                        <span>Verify HTTP 404 Curl Bench</span>
+                        <span className="font-mono text-xs">/archive ↗</span>
+                      </a>
+                    </li>
+                    <li className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-4 py-3">
+                      <a
+                        href="/about"
+                        className="wipe-item-inner w-full flex items-center justify-between text-[#e6ddd0]"
+                      >
+                        <span>Open-Source &amp; AI Disclosure</span>
+                        <span className="font-mono text-xs">/about ↗</span>
+                      </a>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </motion.section>
+
+          {/* OFFLINE ARCADE DECK: 4 Playable Local Switchboard Games */}
+          <motion.div {...SECTION_REVEAL}>
+            <OfflineArcadeDeck
+              isOnline={isOnline}
+              reduceMotion={reduceMotion}
+              onActivePlayChange={handleArcadePlayChange}
+            />
+          </motion.div>
+
+          {/* CHAPTER 3: Guestbook of the Lost + Surface Return */}
+          <motion.section
+            {...SECTION_REVEAL}
+            aria-labelledby="guestbook-heading"
+            className="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-20"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+              <div className={`lg:col-span-7 p-6 sm:p-8 space-y-6 ${CARD_SURFACE}`}>
+                <div className="space-y-1.5">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#e6c79c]">
+                    Station Logbook
+                  </p>
+                  <h2
+                    id="guestbook-heading"
+                    className="font-valley text-3xl sm:text-[34px] font-normal tracking-[-0.012em] text-[#faf5ec]"
+                  >
+                    {t.guestbookTitle}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#c8bfb0] leading-relaxed">
+                    {t.guestbookSubtitle}
+                  </p>
+                </div>
+
+                <form onSubmit={handleGuestbookSubmit} className="space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label
+                        htmlFor="guestbook-callsign"
+                        className="block text-xs text-[#b8afa2] mb-1.5"
+                      >
+                        {t.callsignLabel}
+                      </label>
+                      <input
+                        id="guestbook-callsign"
+                        type="text"
+                        maxLength={36}
+                        value={callsign}
+                        onChange={(e) => setCallsign(e.target.value)}
+                        placeholder="K. Vance"
+                        className="w-full rounded-xl border border-[#faf5ec]/14 bg-[#0b0a0e]/90 px-3.5 py-2.5 text-sm text-[#faf5ec] placeholder:text-[#736c61] focus:border-[#e6c79c]/60 focus:outline-none transition-colors"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="guestbook-note"
+                        className="block text-xs text-[#b8afa2] mb-1.5"
+                      >
+                        {t.noteLabel}
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          id="guestbook-note"
+                          type="text"
+                          required
+                          maxLength={160}
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                          placeholder="Took a wrong turn, left a signal..."
+                          className="flex-1 min-w-0 rounded-xl border border-[#faf5ec]/14 bg-[#0b0a0e]/90 px-3.5 py-2.5 text-sm text-[#faf5ec] placeholder:text-[#736c61] focus:border-[#e6c79c]/60 focus:outline-none transition-colors"
+                        />
+                        <button
+                          type="submit"
+                          data-cursor="80"
+                          disabled={submitting || !note.trim()}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-full bg-[#faf5ec] text-[#0c0b0e] hover:bg-[#e6c79c] disabled:opacity-45 transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+                        >
+                          <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{submitting ? t.submittingNote : t.submitNote}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  {guestbookFeedback && (
+                    <p role="status" className="text-xs font-mono text-[#e6c79c]">
+                      {guestbookFeedback}
+                    </p>
+                  )}
+                </form>
+
+                <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                  {loadingGuestbook ? (
+                    <p className="text-xs font-mono text-[#9b9284]">Loading paper log...</p>
+                  ) : entries.length === 0 ? (
+                    <p className="text-xs font-mono text-[#9b9284]">No entries logged yet.</p>
+                  ) : (
+                    entries.slice(0, 8).map((entry) => (
+                      <article
+                        key={entry.id}
+                        className="rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-4 py-3 space-y-1 hover:border-[#faf5ec]/18 transition-colors"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#9b9284]">
+                          <span className="text-[#faf5ec] font-medium">{entry.callsign}</span>
+                          <span className="tabular-nums text-[#e6c79c]/80">
+                            {entry.brokenPath} · {entry.frequency}
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-[#d4cbbd] leading-relaxed">
+                          {entry.note}
+                        </p>
+                      </article>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Right Column stays open for the 3D Ionic Column, with refined bottom return card */}
+              <div className="lg:col-span-5 flex flex-col justify-end min-h-[180px] lg:min-h-[420px]">
+                <div className={`p-6 sm:p-7 space-y-4 mt-auto ${CARD_SURFACE}`}>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e6c79c]/35 to-transparent"
+                  />
+                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b8cca9]">
+                    End of Line · Surface Return
+                  </p>
+                  <p className="text-sm text-[#d4cbbd] leading-relaxed">
+                    Every lost visitor leaves a trace in the chamber dust. Ready to step back to the
+                    working station lobby?
+                  </p>
                   <a
                     href="/"
                     data-cursor="110"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-md bg-[#f4ece2] text-[#120f0b] hover:bg-[#d9b892] transition-colors duration-150 whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-full bg-[#faf5ec] text-[#0c0b0e] hover:bg-[#e6c79c] transition-colors whitespace-nowrap shadow-[0_6px_20px_rgba(250,245,236,0.14)]"
                   >
                     <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{t.returnHome}</span>
                   </a>
-                  <button
-                    type="button"
-                    data-cursor="100"
-                    onClick={handleGoBack}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-md border border-[#3a2f24] bg-[#18130e] text-[#f4ece2] hover:border-[#d9b892] transition-colors duration-150 whitespace-nowrap cursor-pointer"
-                  >
-                    <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{t.goBack}</span>
-                  </button>
-                  <a
-                    href="#receiver-deck"
-                    data-cursor="80"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-mono rounded-md border border-[#3a2f24] bg-[#18130e] text-[#d9b892] hover:border-[#f4ece2] hover:text-[#f4ece2] transition-colors whitespace-nowrap"
-                  >
-                    <span>Tune Receiver</span>
-                    <ArrowDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  </a>
-                </div>
-
-                {visitHistory && (
-                  <div className="pt-3 border-t border-[#272019] space-y-1.5">
-                    <p className="text-xs font-mono text-[#b9a993]">
-                      {visitHistory.count <= 1
-                        ? t.visitMemoryFirst
-                        : `${t.visitMemoryRepeat} ${visitHistory.count}`}
-                    </p>
-                    {visitHistory.recentPaths.length > 1 && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono">
-                        <span className="text-[#8e7f6d]">{t.priorDetoursLabel}:</span>
-                        {visitHistory.recentPaths.slice(0, 4).map((item) => (
-                          <button
-                            key={item.path}
-                            type="button"
-                            onClick={() => {
-                              setSweepActive(false);
-                              setFrequency(item.freq);
-                              audioEngine.playRelayClick();
-                            }}
-                            className="text-[#d9b892] hover:text-[#f4ece2] underline underline-offset-4 cursor-pointer tabular-nums"
-                          >
-                            {item.path} ({item.freq.toFixed(2)} MHz)
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Right: Solid Matte Smart Route Guesser Card */}
-              <div className="lg:col-span-6 rounded-lg border border-[#2f261d] bg-[#18130e] p-5 sm:p-6 space-y-4">
-                <div className="space-y-1">
-                  <h2 className="font-display text-lg uppercase tracking-wide font-medium text-[#f4ece2]">
-                    {t.suggestedPatchTitle}
-                  </h2>
-                  {suggestions.length === 0 && (
-                    <p className="text-xs text-[#b9a993]">{t.noExactGuess}</p>
-                  )}
-                </div>
-
-                {suggestions.length > 0 && (
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {suggestions.map(({ route, reason }) => (
-                      <li key={route.path}>
-                        <a
-                          href={route.path}
-                          data-cursor="90"
-                          className="group flex items-center justify-between gap-3 rounded-md border border-[#352b21] bg-[#120f0b] px-3.5 py-2.5 hover:border-[#d9b892] transition-colors duration-150"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-sm font-semibold text-[#d9b892]">
-                                {route.path}
-                              </span>
-                              <span className="text-xs text-[#f4ece2] truncate">{route.title}</span>
-                            </div>
-                            <p className="text-xs text-[#b9a993] truncate">{reason}</p>
-                          </div>
-                          <ArrowUpRight
-                            className="w-4 h-4 text-[#b9a993] group-hover:text-[#d9b892] shrink-0"
-                            aria-hidden="true"
-                          />
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <div className="pt-3 border-t border-[#292119] space-y-2.5">
-                  <div className="relative">
-                    <Search
-                      className="w-4 h-4 text-[#8e7f6d] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="route-search"
-                      type="search"
-                      value={routeSearch}
-                      onChange={(e) => setRouteSearch(e.target.value)}
-                      placeholder={t.searchPlaceholder}
-                      aria-label={t.searchPlaceholder}
-                      className="w-full rounded-md border border-[#30271e] bg-[#120f0b] pl-9 pr-3 py-2 text-sm text-[#f4ece2] placeholder:text-[#7e7060]"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {filteredRoutes.map((route) => (
-                      <a
-                        key={route.path}
-                        href={route.path}
-                        data-cursor="70"
-                        className="wipe-item rounded border border-[#2d241c] bg-[#120f0b] px-3 py-2 text-xs block"
-                      >
-                        <div className="wipe-item-inner flex flex-col">
-                          <span className="font-mono font-semibold text-[#f4ece2] truncate">
-                            {route.path}
-                          </span>
-                          <span className="text-[#b9a993] truncate">{route.title}</span>
-                        </div>
-                      </a>
-                    ))}
-                  </div>
                 </div>
               </div>
             </div>
+          </motion.section>
+
+          {/* Reverse Marquee Footer Band */}
+          <div className="border-t border-[#faf5ec]/10 bg-[#08080b]/90 backdrop-blur-md py-6">
+            <SlowMarquee
+              duration={36}
+              reverse
+              reduceMotion={reduceMotion}
+              className="text-2xl sm:text-4xl leading-none"
+              items={[
+                { text: 'Recovered Trunks', outlined: false },
+                { text: '40.40 MHz', outlined: true },
+                { text: 'North Atlantic Relay', outlined: false },
+                { text: 'True HTTP 404', outlined: true },
+              ]}
+            />
           </div>
-        </section>
-
-        {/* Infinite Alternating Outline/Solid Marquee Band */}
-        <div className="border-y border-[#2b231b] bg-[#120f0b] py-5">
-          <SlowMarquee
-            duration={30}
-            reduceMotion={reduceMotion}
-            className="text-4xl sm:text-6xl lg:text-7xl leading-none"
-            items={[
-              { text: 'HTTP 404', outlined: true },
-              { text: 'CARRIER LOST', outlined: false },
-              { text: 'SWEEP THE RECEIVER', outlined: true },
-              { text: '40.40 MHz', outlined: false },
-            ]}
-          />
-        </div>
-
-        {/* CHAPTER 2: Open Breather for Ribbed Dome + Solid Matte Sub-Band Receiver Deck */}
-        <section
-          id="receiver-deck"
-          aria-labelledby="receiver-heading"
-          className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 sm:pt-28 pb-16"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left: Sub-Band Receiver */}
-            <div className="lg:col-span-7 rounded-lg border border-[#2f261d] bg-[#18130e] p-5 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-mono text-xs text-[#8e7f6d]">
-                    {profile.sectorName} · {profile.tapeTimestamp}
-                  </p>
-                  <h2
-                    id="receiver-heading"
-                    className="font-display text-2xl sm:text-3xl font-semibold uppercase tracking-wide text-[#f4ece2]"
-                  >
-                    {t.receiverTitle}
-                  </h2>
-                </div>
-
-                <div className="text-right">
-                  <div className="font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#f4ece2]">
-                    {frequency.toFixed(2)}{' '}
-                    <span className="text-xs font-normal text-[#b9a993]">MHz</span>
-                  </div>
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className={`font-mono text-xs tabular-nums ${
-                      isSecretChannel
-                        ? 'text-[#e07a52]'
-                        : isLocked
-                          ? 'text-[#d9b892]'
-                          : 'text-[#b9a993]'
-                    }`}
-                  >
-                    {isSecretChannel
-                      ? `◆ ${t.secretChannelUnlocked}`
-                      : isLocked
-                        ? `● ${t.signalLocked}`
-                        : `▲ ${t.signalDrifting} · ${t.targetHint} ${profile.targetFreq.toFixed(2)} MHz`}
-                  </div>
-                </div>
-              </div>
-
-              <OscilloscopeCanvas
-                frequency={frequency}
-                targetFrequency={isSecretChannel ? SECRET_FREQ : profile.targetFreq}
-                clarity={clarity}
-                isLocked={isLocked}
-                isSecretChannel={isSecretChannel}
-                reduceMotion={reduceMotion}
-                morsePulse={morsePulse}
-              />
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#8e7f6d]">
-                  <span>38.00 MHz</span>
-                  <button
-                    type="button"
-                    data-cursor="60"
-                    onClick={() => {
-                      setSweepActive(false);
-                      setFrequency(SECRET_FREQ);
-                      audioEngine.playRelayClick();
-                    }}
-                    className="hover:text-[#e07a52] transition-colors cursor-pointer"
-                    title="Jump to 40.40 MHz"
-                  >
-                    40.40
-                  </button>
-                  <span>43.00 MHz</span>
-                  <span>48.00 MHz</span>
-                </div>
-
-                <label htmlFor="frequency-tuner" className="sr-only">
-                  Tune receiver frequency in megahertz
-                </label>
-                <input
-                  id="frequency-tuner"
-                  type="range"
-                  min={38}
-                  max={48}
-                  step={0.05}
-                  value={frequency}
-                  onChange={(e) => {
-                    setSweepActive(false);
-                    setFrequency(parseFloat(e.target.value));
-                  }}
-                  className="meridian-slider w-full"
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      data-cursor="60"
-                      onClick={() => handleStepFreq(-0.05)}
-                      className="px-3 py-2 text-xs font-mono tabular-nums rounded border border-[#352b21] bg-[#120f0b] text-[#f4ece2] hover:border-[#d9b892] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {t.stepDown}
-                    </button>
-                    <button
-                      type="button"
-                      data-cursor="60"
-                      onClick={() => handleStepFreq(0.05)}
-                      className="px-3 py-2 text-xs font-mono tabular-nums rounded border border-[#352b21] bg-[#120f0b] text-[#f4ece2] hover:border-[#d9b892] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {t.stepUp}
-                    </button>
-                    <button
-                      type="button"
-                      data-cursor="90"
-                      onClick={() => {
-                        audioEngine.playRelayClick();
-                        setSweepActive(true);
-                      }}
-                      className="px-3.5 py-2 text-xs font-semibold rounded bg-[#d9b892] text-[#120f0b] hover:bg-[#f4ece2] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {t.autoSweep}
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    data-cursor="80"
-                    onClick={handleMorseTap}
-                    className="px-3.5 py-2 text-xs font-mono rounded border border-[#3c2d23] bg-[#120f0b] text-[#f4ece2] hover:border-[#c47a52] hover:text-[#e07a52] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    {t.morseKeyLabel} {morseTaps > 0 && !vaultUnlocked ? `(${morseTaps}/3)` : ''}
-                  </button>
-                </div>
-              </div>
-
-              {vaultUnlocked && (
-                <div className="rounded-md border border-[#c47a52]/50 bg-[#201610] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-xs font-mono text-[#e07a52]">
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>{t.secretChannelUnlocked}</span>
-                    </div>
-                    <p className="text-sm text-[#f4ece2]">"{profile.operatorQuote}"</p>
-                  </div>
-                  <button
-                    type="button"
-                    data-cursor="80"
-                    onClick={() => downloadSignalReceiptSVG(profile, visitHistory?.count || 1)}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded border border-[#d9b892]/50 bg-[#120f0b] text-[#f4ece2] hover:border-[#f4ece2] transition-colors shrink-0 cursor-pointer whitespace-nowrap"
-                  >
-                    <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t.downloadKeepsake}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Right: Recovered Operator Dispatch & Wipe Diagnostics */}
-            <div className="lg:col-span-5 rounded-lg border border-[#2f261d] bg-[#18130e] p-6 space-y-5">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="font-display text-2xl font-semibold uppercase tracking-wide text-[#f4ece2]">
-                  {t.transcriptTitle}
-                </h3>
-                <span
-                  className={`font-mono text-xs ${
-                    transcriptDecoded ? 'text-[#d9b892]' : 'text-[#8e7f6d]'
-                  }`}
-                >
-                  {transcriptDecoded ? 'DECODED' : 'SCRAMBLED'}
-                </span>
-              </div>
-
-              {transcriptDecoded ? (
-                <div className="space-y-3 font-mono text-xs sm:text-sm leading-relaxed text-[#e6dacb] bg-[#120f0b] border border-[#2a221a] rounded-md p-4">
-                  {profile.fragments.map((line, i) => (
-                    <p key={i}>{line}</p>
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-4 bg-[#120f0b] border border-[#2a221a] rounded-md p-4">
-                  <p className="text-sm text-[#b9a993]">{t.transcriptLockedHint}</p>
-                  <div className="font-mono text-xs text-[#695a4c] select-none" aria-hidden="true">
-                    ..-. --- .-. / -.-. .- -... .-.. . / {profile.trunkCode} / ... --- ...
-                  </div>
-                  <button
-                    type="button"
-                    data-cursor="80"
-                    onClick={() => setForceDecoded(true)}
-                    className="px-3.5 py-2 text-xs font-medium rounded border border-[#3a2f24] text-[#f4ece2] hover:border-[#d9b892] hover:text-[#d9b892] transition-colors cursor-pointer"
-                  >
-                    {t.revealTranscript}
-                  </button>
-                </div>
-              )}
-
-              <div className="pt-3 border-t border-[#292119] space-y-2.5">
-                <p className="font-mono text-[11px] text-[#8e7f6d]">Switchboard Diagnostics</p>
-                <ul className="space-y-2 text-sm">
-                  <li className="wipe-item rounded border border-[#2d241c] bg-[#120f0b] px-3.5 py-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setParticlePulse((p) => p + 1)}
-                      className="wipe-item-inner w-full flex items-center justify-between text-left cursor-pointer text-[#d9ccb9]"
-                    >
-                      <span>Emit Sonar Particle Pulse</span>
-                      <span className="font-mono text-xs">Click</span>
-                    </button>
-                  </li>
-                  <li className="wipe-item rounded border border-[#2d241c] bg-[#120f0b] px-3.5 py-2.5">
-                    <a
-                      href="/archive"
-                      className="wipe-item-inner w-full flex items-center justify-between text-[#d9ccb9]"
-                    >
-                      <span>Verify HTTP 404 Curl Bench</span>
-                      <span className="font-mono text-xs">/archive ↗</span>
-                    </a>
-                  </li>
-                  <li className="wipe-item rounded border border-[#2d241c] bg-[#120f0b] px-3.5 py-2.5">
-                    <a
-                      href="/about"
-                      className="wipe-item-inner w-full flex items-center justify-between text-[#d9ccb9]"
-                    >
-                      <span>Open-Source & AI Disclosure</span>
-                      <span className="font-mono text-xs">/about ↗</span>
-                    </a>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* CHAPTER 3: Guestbook of the Lost (Left) + Open Window for 3D Ionic Column (Right) */}
-        <section
-          aria-labelledby="guestbook-heading"
-          className="mx-auto max-w-6xl px-4 sm:px-6 pt-12 pb-20"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            <div className="lg:col-span-7 rounded-lg border border-[#2f261d] bg-[#18130e] p-6 space-y-5">
-              <div className="space-y-1">
-                <h2
-                  id="guestbook-heading"
-                  className="font-display text-2xl sm:text-3xl font-semibold uppercase tracking-wide text-[#f4ece2]"
-                >
-                  {t.guestbookTitle}
-                </h2>
-                <p className="text-xs sm:text-sm text-[#b9a993]">{t.guestbookSubtitle}</p>
-              </div>
-
-              <form onSubmit={handleGuestbookSubmit} className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label htmlFor="guestbook-callsign" className="block text-xs text-[#b9a993] mb-1">
-                      {t.callsignLabel}
-                    </label>
-                    <input
-                      id="guestbook-callsign"
-                      type="text"
-                      maxLength={36}
-                      value={callsign}
-                      onChange={(e) => setCallsign(e.target.value)}
-                      placeholder="K. Vance"
-                      className="w-full rounded-md border border-[#30271e] bg-[#120f0b] px-3 py-2 text-sm text-[#f4ece2] placeholder:text-[#6f6253]"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label htmlFor="guestbook-note" className="block text-xs text-[#b9a993] mb-1">
-                      {t.noteLabel}
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        id="guestbook-note"
-                        type="text"
-                        required
-                        maxLength={160}
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                        placeholder="Took a wrong turn, left a signal..."
-                        className="flex-1 min-w-0 rounded-md border border-[#30271e] bg-[#120f0b] px-3 py-2 text-sm text-[#f4ece2] placeholder:text-[#6f6253]"
-                      />
-                      <button
-                        type="submit"
-                        data-cursor="80"
-                        disabled={submitting || !note.trim()}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-md bg-[#f4ece2] text-[#120f0b] hover:bg-[#d9b892] disabled:opacity-50 transition-colors shrink-0 cursor-pointer whitespace-nowrap"
-                      >
-                        <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{submitting ? t.submittingNote : t.submitNote}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                {guestbookFeedback && (
-                  <p role="status" className="text-xs font-mono text-[#d9b892]">
-                    {guestbookFeedback}
-                  </p>
-                )}
-              </form>
-
-              <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-                {loadingGuestbook ? (
-                  <p className="text-xs font-mono text-[#8e7f6d]">Loading paper log...</p>
-                ) : entries.length === 0 ? (
-                  <p className="text-xs font-mono text-[#8e7f6d]">No entries logged yet.</p>
-                ) : (
-                  entries.slice(0, 8).map((entry) => (
-                    <article
-                      key={entry.id}
-                      className="rounded-md border border-[#2a221a] bg-[#120f0b] px-3.5 py-2.5 space-y-1"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#8e7f6d]">
-                        <span className="text-[#f4ece2] font-medium">{entry.callsign}</span>
-                        <span className="tabular-nums">
-                          {entry.brokenPath} · {entry.frequency}
-                        </span>
-                      </div>
-                      <p className="text-xs sm:text-sm text-[#d9ccb9] leading-snug">{entry.note}</p>
-                    </article>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Right Column stays open for the 3D Ionic Column, with compact bottom return bar */}
-            <div className="lg:col-span-5 flex flex-col justify-end min-h-[180px] lg:min-h-[420px]">
-              <div className="rounded-lg border border-[#2f261d] bg-[#18130e] p-5 space-y-3 mt-auto">
-                <p className="font-mono text-xs text-[#d9b892]">End of Line · Surface Return</p>
-                <p className="text-sm text-[#d9ccb9] leading-relaxed">
-                  Every lost visitor leaves a trace in the chamber dust. Ready to step back to the
-                  working station lobby?
-                </p>
-                <a
-                  href="/"
-                  data-cursor="110"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-md bg-[#f4ece2] text-[#120f0b] hover:bg-[#d9b892] transition-colors whitespace-nowrap"
-                >
-                  <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{t.returnHome}</span>
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Reverse Marquee Footer Band */}
-        <div className="border-t border-[#2b231b] bg-[#0c0a07] py-5">
-          <SlowMarquee
-            duration={34}
-            reverse
-            reduceMotion={reduceMotion}
-            className="text-2xl sm:text-4xl leading-none"
-            items={[
-              { text: 'RECOVERED TRUNKS', outlined: false },
-              { text: '40.40 MHz', outlined: true },
-              { text: 'NORTH ATLANTIC RELAY', outlined: false },
-              { text: 'TRUE HTTP 404', outlined: true },
-            ]}
-          />
-        </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </MotionConfig>
   );
 };

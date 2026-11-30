@@ -1,21 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useScrollCameraProgress } from '../hooks/useScrollCameraProgress';
 import { NightValley3D, NightValleyHandle } from './NightValley3D';
-import { SurfaceHeader } from './SurfaceHeader';
 
 interface FernhollowValleyLobbyProps {
-  currentPath: string;
-  onNavigate: (path: string) => void;
-  onTest404: () => void;
   reduceMotion: boolean;
+  onIntroRevealed?: () => void;
   children: React.ReactNode;
 }
 
 export const FernhollowValleyLobby: React.FC<FernhollowValleyLobbyProps> = ({
-  currentPath,
-  onNavigate,
-  onTest404,
   reduceMotion,
+  onIntroRevealed,
   children,
 }) => {
   const valleyRef = useRef<NightValleyHandle | null>(null);
@@ -36,6 +31,12 @@ export const FernhollowValleyLobby: React.FC<FernhollowValleyLobbyProps> = ({
       window.clearTimeout(introFallback);
     };
   }, []);
+
+  useEffect(() => {
+    if (introShown) {
+      onIntroRevealed?.();
+    }
+  }, [introShown, onIntroRevealed]);
 
   const handleValleyLoaded = useCallback(() => {
     setValleyLoaded(true);
@@ -70,7 +71,7 @@ export const FernhollowValleyLobby: React.FC<FernhollowValleyLobbyProps> = ({
 
       <div
         aria-hidden="true"
-        className={`fixed inset-0 z-40 pointer-events-none bg-black flex items-center justify-center transition-opacity duration-1000 ease-out ${
+        className={`fixed inset-0 z-50 pointer-events-none bg-black flex items-center justify-center transition-opacity duration-1000 ease-out ${
           valleyLoaded ? 'opacity-0' : 'opacity-100'
         }`}
       >
@@ -87,19 +88,6 @@ export const FernhollowValleyLobby: React.FC<FernhollowValleyLobbyProps> = ({
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_48%_at_50%_48%,rgba(6,6,7,0.48)_0%,rgba(6,6,7,0)_100%)]"
           />
-
-          <div
-            style={{ opacity: heroOpacity }}
-            className={heroOpacity <= 0.02 ? 'pointer-events-none' : undefined}
-          >
-            <SurfaceHeader
-              currentPath={currentPath}
-              onNavigate={onNavigate}
-              onTest404={onTest404}
-              overlay
-              revealed={introShown}
-            />
-          </div>
 
           <div
             className={`pointer-events-none absolute inset-0 transition-opacity duration-[1600ms] ease-out ${

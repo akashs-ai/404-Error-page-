@@ -61,24 +61,27 @@ export const SlowMarquee: React.FC<SlowMarqueeProps> = ({
 
   return (
     <div
-      className={`overflow-hidden select-none ${className}`}
+      className={`overflow-hidden select-none marquee-fade-mask ${className}`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       <div
         ref={trackRef}
-        className="flex whitespace-nowrap w-max font-display font-semibold uppercase tracking-tight"
+        className="flex whitespace-nowrap w-max font-valley font-normal uppercase tracking-[0.02em]"
       >
         {repeated.map((copyIdx) => (
           <div key={copyIdx} className="flex items-center shrink-0" aria-hidden={copyIdx > 0}>
             {items.map((item, idx) => (
               <span
                 key={`${copyIdx}-${idx}`}
-                className={`mr-8 sm:mr-14 inline-block ${
-                  item.outlined ? 'text-outline' : 'text-[#f4ece2]'
+                className={`mr-10 sm:mr-16 inline-flex items-center gap-10 sm:gap-16 ${
+                  item.outlined ? 'text-outline-accent' : 'text-[#faf5ec]/90'
                 }`}
               >
-                {item.text}
+                <span>{item.text}</span>
+                <span className="text-[#e6c79c]/35 text-[0.35em]" aria-hidden="true">
+                  ◆
+                </span>
               </span>
             ))}
           </div>
