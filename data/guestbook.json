@@ -1,5 +1,5 @@
 {
-  "interceptedCount": 22,
+  "interceptedCount": 23,
   "entries": [
     {
       "id": "seed-1",
@@ -25,5 +25,44 @@
       "frequency": "40.40 MHz",
       "createdAt": "2026-11-29T03:05:00.000Z"
     }
-  ]
+  ],
+  "recentLostPaths": [
+    {
+      "path": "/harbor/foghorn",
+      "frequency": 42.85,
+      "seenAt": "2026-11-29T01:40:00.000Z"
+    },
+    {
+      "path": "/weather/moon",
+      "frequency": 44.15,
+      "seenAt": "2026-11-29T02:02:00.000Z"
+    },
+    {
+      "path": "/deep/lost/page",
+      "frequency": 43.6,
+      "seenAt": "2026-11-29T03:05:00.000Z"
+    }
+  ],
+  "arcadeRecords": {
+    "frequency": {
+      "score": 340,
+      "callsign": "K. Nair",
+      "updatedAt": "2026-11-29T02:00:00.000Z"
+    },
+    "runner": {
+      "score": 185,
+      "callsign": "M. Sato",
+      "updatedAt": "2026-11-29T02:20:00.000Z"
+    },
+    "snake": {
+      "score": 90,
+      "callsign": "T. Vance",
+      "updatedAt": "2026-11-29T03:10:00.000Z"
+    },
+    "memory": {
+      "score": 5,
+      "callsign": "Nightwatch",
+      "updatedAt": "2026-11-29T03:30:00.000Z"
+    }
+  }
 }

@@ -168,10 +168,53 @@ export function buildSignalProfile(rawPath: string): SignalProfile {
     tapeTimestamp,
     operatorQuote: QUOTES[h % QUOTES.length],
     fragments: [
-      `LOG ENTRY // Carrier drop detected on "${subject}".`,
-      `REPEATER NOTE // ${sectorName} reports open circuit on ${trunkCode} at ${targetFreq.toFixed(2)} MHz.`,
-      `NIGHT OPERATOR // "If you followed a dead link to ${normalized}, patch back to the Surface Lobby or leave word in the logbook below."`,
+      `${tapeTimestamp} — Carrier drop recorded along "${subject}". The receiver lamp flickered twice and held.`,
+      `${sectorName} reports an open sub-Atlantic copper pair on ${trunkCode} resonating at ${targetFreq.toFixed(2)} MHz.`,
+      `Night Operator whisper: "Whoever last called ${normalized} hung up before the tide turned. Take the surface stairs home, or leave your name in the damp logbook below."`,
     ],
+  };
+}
+
+export interface HauntedVisitStage {
+  chapter: string;
+  headline: string;
+  whisper: string;
+}
+
+export function getHauntedVisitStage(
+  history: VisitHistory,
+  currentPath: string
+): HauntedVisitStage {
+  const prevOther = history.recentPaths.find((item) => item.path !== currentPath);
+
+  if (history.count <= 1) {
+    return {
+      chapter: 'First Crossing',
+      headline: 'A fresh reel has begun turning in the dark.',
+      whisper:
+        'You are the first set of footsteps on this unrouted line tonight. Tune the dial below to hear what lingered on the copper.',
+    };
+  }
+
+  if (history.count === 2) {
+    return {
+      chapter: 'Second Crossing',
+      headline: 'The night operator remembers your footsteps.',
+      whisper: prevOther
+        ? `Only moments ago your line drifted onto ${prevOther.path} (${prevOther.freq.toFixed(2)} MHz). One more crossing tonight will unseal Vault Channel 40.40.`
+        : 'You have returned to the same silent trunk twice tonight. One more crossing will unseal Vault Channel 40.40.',
+    };
+  }
+
+  const trail = history.recentPaths
+    .slice(0, 3)
+    .map((p) => p.path)
+    .join(' · ');
+
+  return {
+    chapter: `Crossing #${history.count} · Vault Awakened`,
+    headline: 'Channel 40.40 has opened for a familiar ghost.',
+    whisper: `The switchboard kept every detour you left behind (${trail}). Your archival Signal Receipt is unsealed inside the Receiver Deck below.`,
   };
 }
 
@@ -236,18 +279,18 @@ export function downloadSignalReceiptSVG(profile: SignalProfile, visitCount: num
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420">
-  <rect width="760" height="420" fill="#12090c"/>
-  <rect x="20" y="20" width="720" height="380" rx="8" fill="#1a0d11" stroke="#3d232b" stroke-width="2"/>
-  <line x1="44" y1="92" x2="716" y2="92" stroke="#3d232b" stroke-width="1"/>
-  <line x1="44" y1="305" x2="716" y2="305" stroke="#3d232b" stroke-width="1"/>
-  <text x="44" y="64" fill="#f1e6d6" font-family="Georgia, serif" font-size="26" font-weight="bold">MERIDIAN RELAY 404 · SIGNAL RECEIPT</text>
-  <text x="716" y="64" text-anchor="end" fill="#ff5c61" font-family="monospace" font-size="14">HTTP 404 · CHANNEL 40.40</text>
-  <text x="44" y="132" fill="#b8a99a" font-family="monospace" font-size="13">INTERCEPTED ROUTE</text>
-  <text x="44" y="162" fill="#f1e6d6" font-family="monospace" font-size="22">${escapedPath}</text>
-  <text x="44" y="208" fill="#b8a99a" font-family="monospace" font-size="13">RESONANT FREQUENCY</text>
-  <text x="44" y="236" fill="#9dff7a" font-family="monospace" font-size="22">${profile.targetFreq.toFixed(2)} MHz · ${profile.trunkCode}</text>
-  <text x="44" y="276" fill="#f1e6d6" font-family="sans-serif" font-size="14">${profile.sectorName} · Detour #${visitCount}</text>
-  <path d="M44 352 L140 352 L160 326 L180 374 L202 332 L222 364 L240 352 L716 352" fill="none" stroke="#9dff7a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="760" height="420" fill="#09090c"/>
+  <rect x="20" y="20" width="720" height="380" rx="14" fill="#111014" stroke="#e6c79c" stroke-opacity="0.28" stroke-width="1.5"/>
+  <line x1="44" y1="92" x2="716" y2="92" stroke="#faf5ec" stroke-opacity="0.14" stroke-width="1"/>
+  <line x1="44" y1="305" x2="716" y2="305" stroke="#faf5ec" stroke-opacity="0.14" stroke-width="1"/>
+  <text x="44" y="64" fill="#faf5ec" font-family="Georgia, serif" font-size="25" font-weight="600">MERIDIAN RELAY 404 · SIGNAL RECEIPT</text>
+  <text x="716" y="64" text-anchor="end" fill="#e58d63" font-family="monospace" font-size="13">HTTP 404 · VAULT 40.40 MHz</text>
+  <text x="44" y="132" fill="#9b9284" font-family="monospace" font-size="12">INTERCEPTED ROUTE</text>
+  <text x="44" y="162" fill="#faf5ec" font-family="monospace" font-size="22">${escapedPath}</text>
+  <text x="44" y="208" fill="#9b9284" font-family="monospace" font-size="12">RESONANT FREQUENCY</text>
+  <text x="44" y="236" fill="#e6c79c" font-family="monospace" font-size="22">${profile.targetFreq.toFixed(2)} MHz · ${profile.trunkCode}</text>
+  <text x="44" y="276" fill="#d4cbbd" font-family="sans-serif" font-size="14">${profile.sectorName} · Crossing #${visitCount}</text>
+  <path d="M44 352 L140 352 L160 326 L180 374 L202 332 L222 364 L240 352 L716 352" fill="none" stroke="#e6c79c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });

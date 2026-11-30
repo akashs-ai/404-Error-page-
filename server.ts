@@ -26,10 +26,35 @@ interface GuestbookEntry {
   createdAt: string;
 }
 
+interface PhantomTrace {
+  path: string;
+  frequency: number;
+  seenAt: string;
+}
+
+type ArcadeGameKey = 'frequency' | 'runner' | 'snake' | 'memory';
+
+interface ArcadeRecord {
+  score: number;
+  callsign: string;
+  updatedAt: string;
+}
+
 interface StoreState {
   interceptedCount: number;
   entries: GuestbookEntry[];
+  recentLostPaths: PhantomTrace[];
+  arcadeRecords: Record<ArcadeGameKey, ArcadeRecord>;
 }
+
+const VALID_GAMES = new Set<ArcadeGameKey>(['frequency', 'runner', 'snake', 'memory']);
+
+const DEFAULT_ARCADE_RECORDS: Record<ArcadeGameKey, ArcadeRecord> = {
+  frequency: { score: 340, callsign: 'K. Nair', updatedAt: '2026-11-29T02:00:00.000Z' },
+  runner: { score: 185, callsign: 'M. Sato', updatedAt: '2026-11-29T02:20:00.000Z' },
+  snake: { score: 90, callsign: 'T. Vance', updatedAt: '2026-11-29T03:10:00.000Z' },
+  memory: { score: 5, callsign: 'Nightwatch', updatedAt: '2026-11-29T03:30:00.000Z' },
+};
 
 const DEFAULT_STORE: StoreState = {
   interceptedCount: 14,
@@ -59,38 +84,118 @@ const DEFAULT_STORE: StoreState = {
       createdAt: '2026-11-29T03:05:00.000Z',
     },
   ],
+  recentLostPaths: [
+    { path: '/harbor/foghorn', frequency: 42.85, seenAt: '2026-11-29T01:40:00.000Z' },
+    { path: '/weather/moon', frequency: 44.15, seenAt: '2026-11-29T02:02:00.000Z' },
+    { path: '/deep/lost/page', frequency: 43.6, seenAt: '2026-11-29T03:05:00.000Z' },
+  ],
+  arcadeRecords: structuredClone(DEFAULT_ARCADE_RECORDS),
 };
 
-function ensureStore(): StoreState {
+function computeFrequencyForPath(rawPath: string): number {
+  const normalized = rawPath.split('?')[0] || '/unknown';
+  let h = 2166136261;
+  for (let i = 0; i < normalized.length; i++) {
+    h ^= normalized.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const unsigned = h >>> 0;
+  let freq = 38.2 + (unsigned % 940) / 100;
+  if (Math.abs(freq - 40.4) < 0.25) {
+    freq = 41.75;
+  }
+  return Math.round(freq * 20) / 20;
+}
+
+function hydrateStore(parsed: Partial<StoreState>): StoreState {
+  const records: Record<ArcadeGameKey, ArcadeRecord> = structuredClone(DEFAULT_ARCADE_RECORDS);
+  if (parsed.arcadeRecords && typeof parsed.arcadeRecords === 'object') {
+    for (const key of VALID_GAMES) {
+      const incoming = parsed.arcadeRecords[key];
+      if (incoming && typeof incoming.score === 'number' && Number.isFinite(incoming.score)) {
+        records[key] = {
+          score: Math.max(0, Math.floor(incoming.score)),
+          callsign: sanitizeText(incoming.callsign, 36) || 'Station Visitor',
+          updatedAt: typeof incoming.updatedAt === 'string' ? incoming.updatedAt : new Date().toISOString(),
+        };
+      }
+    }
+  }
+
+  return {
+    interceptedCount:
+      typeof parsed.interceptedCount === 'number' && Number.isFinite(parsed.interceptedCount)
+        ? parsed.interceptedCount
+        : DEFAULT_STORE.interceptedCount,
+    entries: Array.isArray(parsed.entries) ? parsed.entries : structuredClone(DEFAULT_STORE.entries),
+    recentLostPaths: Array.isArray(parsed.recentLostPaths)
+      ? parsed.recentLostPaths.slice(0, 16)
+      : structuredClone(DEFAULT_STORE.recentLostPaths),
+    arcadeRecords: records,
+  };
+}
+
+let memoryStore: StoreState | null = null;
+let storageWritable = true;
+
+function loadStore(): StoreState {
+  if (memoryStore) return memoryStore;
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     if (!fs.existsSync(GUESTBOOK_FILE)) {
-      fs.writeFileSync(GUESTBOOK_FILE, JSON.stringify(DEFAULT_STORE, null, 2), 'utf8');
-      return structuredClone(DEFAULT_STORE);
+      memoryStore = structuredClone(DEFAULT_STORE);
+      saveStore(memoryStore);
+      return memoryStore;
     }
     const raw = fs.readFileSync(GUESTBOOK_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<StoreState>;
-    return {
-      interceptedCount:
-        typeof parsed.interceptedCount === 'number' ? parsed.interceptedCount : DEFAULT_STORE.interceptedCount,
-      entries: Array.isArray(parsed.entries) ? parsed.entries : DEFAULT_STORE.entries,
-    };
+    memoryStore = hydrateStore(parsed);
+    return memoryStore;
   } catch {
-    return structuredClone(DEFAULT_STORE);
+    storageWritable = false;
+    memoryStore = structuredClone(DEFAULT_STORE);
+    return memoryStore;
   }
 }
 
-function saveStore(state: StoreState): void {
+function saveStore(state: StoreState): boolean {
+  memoryStore = state;
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(GUESTBOOK_FILE, JSON.stringify(state, null, 2), 'utf8');
+    const serialized = JSON.stringify(state, null, 2);
+    const tmpFile = `${GUESTBOOK_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, serialized, 'utf8');
+    fs.renameSync(tmpFile, GUESTBOOK_FILE);
+    storageWritable = true;
+    return true;
   } catch {
-    // Non-fatal in read-only environments; keep running cleanly
+    try {
+      fs.writeFileSync(GUESTBOOK_FILE, JSON.stringify(state, null, 2), 'utf8');
+      storageWritable = true;
+      return true;
+    } catch {
+      storageWritable = false;
+      return false;
+    }
   }
+}
+
+function recordPhantomTrace(store: StoreState, rawPath: string): void {
+  const clean = sanitizeText(rawPath, 96);
+  if (!clean || !clean.startsWith('/') || clean.startsWith('/api')) return;
+  const trace: PhantomTrace = {
+    path: clean,
+    frequency: computeFrequencyForPath(clean),
+    seenAt: new Date().toISOString(),
+  };
+  store.recentLostPaths = [
+    trace,
+    ...store.recentLostPaths.filter((item) => item.path !== clean),
+  ].slice(0, 14);
 }
 
 function normalizePath(rawPath: string): string {
@@ -105,19 +210,36 @@ function sanitizeText(value: unknown, maxLen: number): string {
 }
 
 async function startServer() {
+  // Initialize and verify backend store on boot
+  const bootStore = loadStore();
+  saveStore(bootStore);
+
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '16kb' }));
 
-  // Serve public assets (favicon, service worker)
+  // Serve public assets (favicon, manifest, icons, service worker)
   app.use(express.static(path.resolve(__dirname, 'public'), { index: false }));
 
-  // API Routes
+  // Health & Database Verification Endpoint
+  app.get('/api/health', (_req, res) => {
+    const store = loadStore();
+    res.json({
+      status: 'ok',
+      database: storageWritable ? 'json-file-writable' : 'memory-fallback',
+      interceptedCount: store.interceptedCount,
+      guestbookCount: store.entries.length,
+      phantomTraceCount: store.recentLostPaths.length,
+    });
+  });
+
+  // Guestbook + Recent Phantom Traces API
   app.get('/api/guestbook', (_req, res) => {
-    const store = ensureStore();
+    const store = loadStore();
     res.json({
       interceptedCount: store.interceptedCount,
       entries: store.entries.slice(0, 30),
+      recentLostPaths: store.recentLostPaths.slice(0, 10),
     });
   });
 
@@ -132,7 +254,7 @@ async function startServer() {
       return;
     }
 
-    const store = ensureStore();
+    const store = loadStore();
     const entry: GuestbookEntry = {
       id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       callsign,
@@ -143,21 +265,62 @@ async function startServer() {
     };
 
     store.entries = [entry, ...store.entries].slice(0, 50);
-    saveStore(store);
-    res.status(201).json({ entry, entries: store.entries.slice(0, 30) });
+    const persisted = saveStore(store);
+    res.status(201).json({ entry, entries: store.entries.slice(0, 30), persisted });
   });
 
-  app.get('/api/stats', (_req, res) => {
-    const store = ensureStore();
-    res.json({
-      interceptedCount: store.interceptedCount,
-      guestbookCount: store.entries.length,
+  // Arcade Station High Scores API (with offline localStorage fallback on client)
+  app.get('/api/arcade/scores', (_req, res) => {
+    const store = loadStore();
+    res.json({ records: store.arcadeRecords });
+  });
+
+  app.post('/api/arcade/scores', (req, res) => {
+    const game = req.body?.game as ArcadeGameKey;
+    const rawScore = Number(req.body?.score);
+    const callsign = sanitizeText(req.body?.callsign, 32) || 'Night Listener';
+
+    if (!VALID_GAMES.has(game) || !Number.isFinite(rawScore) || rawScore < 0 || rawScore > 100000) {
+      res.status(400).json({ error: 'Invalid game or score value.' });
+      return;
+    }
+
+    const score = Math.floor(rawScore);
+    const store = loadStore();
+    const current = store.arcadeRecords[game];
+    let isNewRecord = false;
+
+    if (!current || score > current.score) {
+      store.arcadeRecords[game] = {
+        score,
+        callsign,
+        updatedAt: new Date().toISOString(),
+      };
+      isNewRecord = true;
+      saveStore(store);
+    }
+
+    res.status(isNewRecord ? 201 : 200).json({
+      isNewRecord,
+      records: store.arcadeRecords,
     });
   });
 
-  app.post('/api/intercept', (_req, res) => {
-    const store = ensureStore();
+  app.get('/api/stats', (_req, res) => {
+    const store = loadStore();
+    res.json({
+      interceptedCount: store.interceptedCount,
+      guestbookCount: store.entries.length,
+      phantomTraceCount: store.recentLostPaths.length,
+    });
+  });
+
+  app.post('/api/intercept', (req, res) => {
+    const store = loadStore();
     store.interceptedCount += 1;
+    if (typeof req.body?.path === 'string') {
+      recordPhantomTrace(store, req.body.path);
+    }
     saveStore(store);
     res.json({ interceptedCount: store.interceptedCount });
   });
@@ -202,8 +365,9 @@ async function startServer() {
     const statusCode = isKnown ? 200 : 404;
 
     if (!isKnown && req.method === 'GET') {
-      const store = ensureStore();
+      const store = loadStore();
       store.interceptedCount += 1;
+      recordPhantomTrace(store, reqPath);
       saveStore(store);
     }
 

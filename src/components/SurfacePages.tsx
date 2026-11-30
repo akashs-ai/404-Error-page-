@@ -94,6 +94,12 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#0b0a08] text-[#f5efe2] flex flex-col">
+        <a
+          href={isLobby ? '#bench-tester' : '#surface-main'}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-[#f5efe2] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#151510] focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <SurfaceHeader
           currentPath={currentPath}
           onNavigate={onNavigate}
@@ -407,6 +413,7 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
 
         {!isLobby && (
           <main
+            id="surface-main"
             key={currentPath}
             className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-14"
           >
@@ -635,7 +642,15 @@ curl -I http://localhost:3000/
                     <li>
                       <strong className="text-[#f5efe2]">Core Stack:</strong> React 19, TypeScript,
                       Three.js (custom botanical &amp; architectural shaders, UnrealBloomPass,
-                      split-RGB post-processing), GSAP, Express, Vite, and Tailwind CSS.
+                      split-RGB post-processing), Framer Motion, GSAP, Express, Vite, and Tailwind
+                      CSS.
+                    </li>
+                    <li>
+                      <strong className="text-[#f5efe2]">Offline 404 Arcade &amp; PWA:</strong>{' '}
+                      Four local offline-capable games built directly into the 404 switchboard
+                      (Guess the Frequency, Signal Runner, Trunk Snake, and Relay Memory), backed
+                      by a Web App Manifest, offline Service Worker (<code className="font-mono">/sw.js</code>),
+                      and persistent JSON storage (<code className="font-mono">data/guestbook.json</code>).
                     </li>
                     <li>
                       <strong className="text-[#f5efe2]">Typography &amp; Icons:</strong> Google
@@ -644,14 +659,16 @@ curl -I http://localhost:3000/
                     </li>
                     <li>
                       <strong className="text-[#f5efe2]">Procedural Audio:</strong> Real-time Web
-                      Audio API synthesis (muffled low-pass nocturnal drone and switchboard
-                      static/carrier) starting silent until toggled by the user.
+                      Audio API synthesis for nocturnal valley ambience, switchboard static/carrier
+                      waves, and arcade SFX — strictly muted by default until explicitly toggled on
+                      by the visitor.
                     </li>
                     <li>
                       <strong className="text-[#f5efe2]">AI Assistance Disclosure:</strong> Built
-                      with AI engineering assistance for Express HTTP 404 routing, procedural WebGL
-                      shaders, Canvas oscilloscope rendering, multi-language translations, and two
-                      station photographs generated during the build.
+                      with AI engineering assistance for Express HTTP 404 routing, atomic JSON
+                      persistence, procedural WebGL shaders, Canvas oscilloscope &amp; arcade
+                      rendering, multi-language translations, and station photography/PWA icons
+                      generated during the build.
                     </li>
                   </ul>
                 </motion.div>

@@ -27,6 +27,14 @@ interface HighScores {
   memory: number;
 }
 
+interface StationRecord {
+  score: number;
+  callsign: string;
+  updatedAt: string;
+}
+
+type StationRecords = Record<GameId, StationRecord>;
+
 interface OfflineArcadeDeckProps {
   isOnline: boolean;
   reduceMotion: boolean;
@@ -34,6 +42,7 @@ interface OfflineArcadeDeckProps {
 }
 
 const SCORE_STORAGE_KEY = 'meridian404_arcade_scores_v1';
+const STATION_RECORDS_CACHE_KEY = 'meridian404_station_records_v1';
 
 function loadHighScores(): HighScores {
   try {
@@ -1282,20 +1291,80 @@ export const OfflineArcadeDeck: React.FC<OfflineArcadeDeckProps> = ({
   onActivePlayChange,
 }) => {
   const [activeGame, setActiveGame] = useState<GameId>('frequency');
-  const [sfxEnabled, setSfxEnabled] = useState(true);
+  // Strict Audio Policy: all sound starts muted until explicitly enabled by the visitor.
+  const [sfxEnabled, setSfxEnabled] = useState(false);
   const [scores, setScores] = useState<HighScores>(() => loadHighScores());
+  const [stationRecords, setStationRecords] = useState<StationRecords | null>(() => {
+    try {
+      const cached = window.localStorage.getItem(STATION_RECORDS_CACHE_KEY);
+      return cached ? (JSON.parse(cached) as StationRecords) : null;
+    } catch {
+      return null;
+    }
+  });
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
   const { isInstallable, isInstalled, isIOS, offlineReady, install } = usePWAInstall();
 
-  const updateBest = useCallback((game: GameId, nextScore: number) => {
-    setScores((prev) => {
-      if (nextScore <= prev[game]) return prev;
-      const updated = { ...prev, [game]: nextScore };
-      saveHighScores(updated);
-      return updated;
-    });
-  }, []);
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/arcade/scores')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Failed'))))
+      .then((data) => {
+        if (mounted && data?.records) {
+          setStationRecords(data.records as StationRecords);
+          try {
+            window.localStorage.setItem(STATION_RECORDS_CACHE_KEY, JSON.stringify(data.records));
+          } catch {
+            // Ignore storage write errors
+          }
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [isOnline]);
+
+  const updateBest = useCallback(
+    (game: GameId, nextScore: number) => {
+      setScores((prev) => {
+        if (nextScore <= prev[game]) return prev;
+        const updated = { ...prev, [game]: nextScore };
+        saveHighScores(updated);
+        return updated;
+      });
+
+      const currentServerBest = stationRecords?.[game]?.score ?? 0;
+      if (isOnline && nextScore > currentServerBest) {
+        fetch('/api/arcade/scores', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            game,
+            score: nextScore,
+            callsign: 'Night Listener',
+          }),
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data?.records) {
+              setStationRecords(data.records as StationRecords);
+              try {
+                window.localStorage.setItem(
+                  STATION_RECORDS_CACHE_KEY,
+                  JSON.stringify(data.records)
+                );
+              } catch {
+                // Ignore storage write errors
+              }
+            }
+          })
+          .catch(() => undefined);
+      }
+    },
+    [isOnline, stationRecords]
+  );
 
   const handlePlayingChange = useCallback(
     (playing: boolean) => {
@@ -1303,6 +1372,8 @@ export const OfflineArcadeDeck: React.FC<OfflineArcadeDeckProps> = ({
     },
     [onActivePlayChange]
   );
+
+  const activeStationRecord = stationRecords?.[activeGame] ?? null;
 
   return (
     <section
@@ -1335,6 +1406,16 @@ export const OfflineArcadeDeck: React.FC<OfflineArcadeDeckProps> = ({
                   {offlineReady ? 'Cached for Offline Play' : '100% Local & Offline Ready'}
                 </span>
               )}
+              {activeStationRecord && (
+                <>
+                  <span aria-hidden="true" className="text-[#faf5ec]/20">
+                    ·
+                  </span>
+                  <span className="text-[#c8bfb0]">
+                    Station Record {activeStationRecord.score} ({activeStationRecord.callsign})
+                  </span>
+                </>
+              )}
             </div>
             <h2
               id="offline-arcade-heading"
@@ -1344,7 +1425,7 @@ export const OfflineArcadeDeck: React.FC<OfflineArcadeDeckProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-[#c8bfb0] max-w-xl leading-relaxed">
               Four local switchboard games built directly into the 404 page. High scores stay saved
-              on your device and keep working with no internet connection.
+              on your device, sync new station records online, and keep working with no internet.
             </p>
           </div>
 

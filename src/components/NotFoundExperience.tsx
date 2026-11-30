@@ -19,6 +19,7 @@ import { LangCode, TRANSLATIONS } from '../lib/i18n';
 import {
   buildSignalProfile,
   downloadSignalReceiptSVG,
+  getHauntedVisitStage,
   KNOWN_ROUTES,
   markSecretUnlocked,
   recordLostVisit,
@@ -40,6 +41,19 @@ interface GuestbookEntry {
   createdAt: string;
 }
 
+interface PhantomTrace {
+  path: string;
+  frequency: number;
+  seenAt: string;
+}
+
+interface QueuedGuestbookNote {
+  callsign: string;
+  brokenPath: string;
+  note: string;
+  frequency: string;
+}
+
 interface NotFoundExperienceProps {
   brokenPath: string;
   isOnline: boolean;
@@ -47,6 +61,8 @@ interface NotFoundExperienceProps {
 
 const SECRET_FREQ = 40.4;
 const GUESTBOOK_CACHE_KEY = 'meridian404_cached_guestbook_v1';
+const PHANTOM_CACHE_KEY = 'meridian404_phantom_traces_v1';
+const OUTBOX_STORAGE_KEY = 'meridian404_guestbook_outbox_v1';
 
 const LUXURY_EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -90,8 +106,9 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
   const [sweepActive, setSweepActive] = useState(false);
 
-  // Guestbook state
+  // Guestbook & live server phantom traces state
   const [entries, setEntries] = useState<GuestbookEntry[]>([]);
+  const [recentLostPaths, setRecentLostPaths] = useState<PhantomTrace[]>([]);
   const [loadingGuestbook, setLoadingGuestbook] = useState(true);
   const [callsign, setCallsign] = useState('');
   const [note, setNote] = useState('');
@@ -130,6 +147,11 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
     }
   }, [profile.path, profile.targetFreq]);
 
+  const hauntedStage = useMemo(
+    () => (visitHistory ? getHauntedVisitStage(visitHistory, profile.path) : null),
+    [visitHistory, profile.path]
+  );
+
   useEffect(() => {
     let mounted = true;
     try {
@@ -140,6 +162,13 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
           setEntries(parsed);
         }
       }
+      const cachedTraces = window.localStorage.getItem(PHANTOM_CACHE_KEY);
+      if (cachedTraces) {
+        const parsedTraces = JSON.parse(cachedTraces) as PhantomTrace[];
+        if (Array.isArray(parsedTraces) && parsedTraces.length > 0) {
+          setRecentLostPaths(parsedTraces);
+        }
+      }
     } catch {
       // Ignore storage read errors
     }
@@ -147,10 +176,19 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
     fetch('/api/guestbook')
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Failed'))))
       .then((data) => {
-        if (mounted && Array.isArray(data.entries)) {
+        if (!mounted) return;
+        if (Array.isArray(data.entries)) {
           setEntries(data.entries);
           try {
             window.localStorage.setItem(GUESTBOOK_CACHE_KEY, JSON.stringify(data.entries));
+          } catch {
+            // Ignore storage write errors
+          }
+        }
+        if (Array.isArray(data.recentLostPaths)) {
+          setRecentLostPaths(data.recentLostPaths);
+          try {
+            window.localStorage.setItem(PHANTOM_CACHE_KEY, JSON.stringify(data.recentLostPaths));
           } catch {
             // Ignore storage write errors
           }
@@ -164,6 +202,78 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
       mounted = false;
     };
   }, []);
+
+  // Automatically flush any offline-queued guestbook notes once connectivity returns
+  useEffect(() => {
+    if (!isOnline) return;
+    let raw: string | null = null;
+    try {
+      raw = window.localStorage.getItem(OUTBOX_STORAGE_KEY);
+    } catch {
+      return;
+    }
+    if (!raw) return;
+
+    let queued: QueuedGuestbookNote[] = [];
+    try {
+      const parsed = JSON.parse(raw) as QueuedGuestbookNote[];
+      if (Array.isArray(parsed)) queued = parsed;
+    } catch {
+      return;
+    }
+    if (queued.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      let latestEntries: GuestbookEntry[] | null = null;
+      const remaining: QueuedGuestbookNote[] = [];
+
+      for (const item of queued) {
+        try {
+          const res = await fetch('/api/guestbook', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.entries)) {
+              latestEntries = data.entries;
+            }
+          } else {
+            remaining.push(item);
+          }
+        } catch {
+          remaining.push(item);
+        }
+      }
+
+      if (cancelled) return;
+      try {
+        if (remaining.length === 0) {
+          window.localStorage.removeItem(OUTBOX_STORAGE_KEY);
+        } else {
+          window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(remaining));
+        }
+      } catch {
+        // Ignore storage write errors
+      }
+
+      if (latestEntries) {
+        setEntries(latestEntries);
+        try {
+          window.localStorage.setItem(GUESTBOOK_CACHE_KEY, JSON.stringify(latestEntries));
+        } catch {
+          // Ignore storage write errors
+        }
+        setGuestbookFeedback('Queued offline note synced onto the station logbook.');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnline]);
 
   useEffect(() => {
     audioEngine.updateClarity(clarity, frequency);
@@ -284,22 +394,54 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
     );
   }, [routeSearch]);
 
+  const queueOfflineNote = (payload: QueuedGuestbookNote) => {
+    try {
+      const existingRaw = window.localStorage.getItem(OUTBOX_STORAGE_KEY);
+      const existing = existingRaw ? (JSON.parse(existingRaw) as QueuedGuestbookNote[]) : [];
+      const nextQueue = [...(Array.isArray(existing) ? existing : []), payload].slice(-10);
+      window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(nextQueue));
+    } catch {
+      // Ignore storage errors
+    }
+    const localEntry: GuestbookEntry = {
+      id: `offline-${Date.now()}`,
+      callsign: `${payload.callsign} (Queued Offline)`,
+      brokenPath: payload.brokenPath,
+      note: payload.note,
+      frequency: payload.frequency,
+      createdAt: new Date().toISOString(),
+    };
+    setEntries((prev) => [localEntry, ...prev].slice(0, 30));
+    setNote('');
+    setGuestbookFeedback(
+      'Saved locally — will stamp onto the server logbook automatically when back online.'
+    );
+  };
+
   const handleGuestbookSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!note.trim()) return;
     setSubmitting(true);
     setGuestbookFeedback(null);
 
+    const payload: QueuedGuestbookNote = {
+      callsign: callsign.trim() || 'Anonymous Listener',
+      brokenPath: profile.path,
+      note: note.trim(),
+      frequency: `${frequency.toFixed(2)} MHz`,
+    };
+
+    if (!isOnline) {
+      queueOfflineNote(payload);
+      setSubmitting(false);
+      return;
+    }
+
     try {
       const res = await fetch('/api/guestbook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          callsign: callsign.trim() || 'Anonymous Listener',
-          brokenPath: profile.path,
-          note: note.trim(),
-          frequency: `${frequency.toFixed(2)} MHz`,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -317,7 +459,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
         setGuestbookFeedback('Entry stamped onto the station log.');
       }
     } catch {
-      setGuestbookFeedback('Station offline — logbook writes require an active connection.');
+      queueOfflineNote(payload);
     } finally {
       setSubmitting(false);
     }
@@ -326,6 +468,12 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
       <div className="relative min-h-screen bg-[#09090c] text-[#faf5ec] font-manrope flex flex-col">
+        <a
+          href="#main-404-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-[#faf5ec] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#0c0b0e] focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         {/* Subtle Warm Atmospheric Radial Halos behind the 3D Sculpture */}
         <div
           aria-hidden="true"
@@ -465,7 +613,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
           </div>
         )}
 
-        <main className="relative z-10 flex-1">
+        <main id="main-404-content" className="relative z-10 flex-1">
           {/* CHAPTER 1: Open Upper Stage for 3D Beacon Sculpture + Animated Editorial Hero */}
           <section
             aria-labelledby="lost-route-heading"
@@ -632,15 +780,22 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                     </a>
                   </div>
 
-                  {visitHistory && (
-                    <div className="pt-4 border-t border-[#faf5ec]/10 space-y-2">
-                      <p className="text-xs font-mono text-[#b8afa2]">
-                        {visitHistory.count <= 1
-                          ? t.visitMemoryFirst
-                          : `${t.visitMemoryRepeat} ${visitHistory.count}`}
+                  {visitHistory && hauntedStage && (
+                    <div className="pt-4 border-t border-[#faf5ec]/10 space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                        <span className="text-[#e58d63] uppercase tracking-[0.08em]">
+                          {hauntedStage.chapter}
+                        </span>
+                        <span aria-hidden="true" className="text-[#faf5ec]/20">
+                          ·
+                        </span>
+                        <span className="text-[#faf5ec]">{hauntedStage.headline}</span>
+                      </div>
+                      <p className="text-xs sm:text-[13px] text-[#b8afa2] leading-relaxed">
+                        {hauntedStage.whisper}
                       </p>
                       {visitHistory.recentPaths.length > 1 && (
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-mono">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-mono pt-0.5">
                           <span className="text-[#8e8679]">{t.priorDetoursLabel}:</span>
                           {visitHistory.recentPaths.slice(0, 4).map((item) => (
                             <button
@@ -1015,6 +1170,35 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                     </motion.div>
                   )}
                 </AnimatePresence>
+
+                {recentLostPaths.length > 0 && (
+                  <div className="pt-4 border-t border-[#faf5ec]/10 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#e58d63]">
+                        Recent Phantom Traces
+                      </p>
+                      <span className="font-mono text-[11px] text-[#8e8679]">
+                        Click to tune dial
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-xs font-mono">
+                      {recentLostPaths.slice(0, 6).map((trace) => (
+                        <button
+                          key={trace.path}
+                          type="button"
+                          onClick={() => {
+                            setSweepActive(false);
+                            setFrequency(trace.frequency);
+                            audioEngine.playRelayClick();
+                          }}
+                          className="text-[#e6c79c] hover:text-[#faf5ec] underline decoration-[#e6c79c]/35 hover:decoration-[#faf5ec] underline-offset-4 transition-colors cursor-pointer tabular-nums"
+                        >
+                          {trace.path} · {trace.frequency.toFixed(2)} MHz
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="pt-4 border-t border-[#faf5ec]/10 space-y-3">
                   <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#9b9284]">
