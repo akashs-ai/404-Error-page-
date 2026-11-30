@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import { ArrowUpRight, Radio, Search, ShieldCheck, Terminal } from 'lucide-react';
+import archiveTapeImg from '../assets/images/archive_tape_reel_1795954749714.jpg';
 import { KNOWN_ROUTES } from '../lib/signalEngine';
 import { FernhollowValleyLobby } from './FernhollowValleyLobby';
+import { LobbyUrlFinderCard } from './LobbyUrlFinderCard';
 import { SurfaceHeader } from './SurfaceHeader';
 
 interface SurfacePagesProps {
@@ -46,7 +48,6 @@ const CASCADE_ITEM = {
 };
 
 export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavigate }) => {
-  const [customBrokenPath, setCustomBrokenPath] = useState('/deep/lost/page');
   const [stats, setStats] = useState<StationStats | null>(null);
   const [archiveImgError, setArchiveImgError] = useState(false);
   const [directoryQuery, setDirectoryQuery] = useState('');
@@ -167,88 +168,11 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                 </a>
               </motion.nav>
 
-              {/* Smoked-Obsidian Asymmetric Switchboard Dispatch */}
-              <motion.section
-                initial={{ opacity: 0, y: 50 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.12 }}
-                transition={{ duration: 0.8, ease: 'easeOut' }}
-                className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch"
-              >
-                <motion.div
-                  custom={0}
-                  variants={CASCADE_ITEM}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true, amount: 0.12 }}
-                  whileHover={{ y: -3, transition: { duration: 0.28, ease: LUXURY_EASE } }}
-                  className="lg:col-span-6 rounded-2xl border border-[#f5efe2]/14 bg-[#060706]/76 backdrop-blur-xl p-7 sm:p-9 shadow-[0_24px_64px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-white/[0.05] flex flex-col justify-center space-y-4"
-                >
-                  <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#b8cca9]">
-                    Surface Relay · HTTP 200
-                  </p>
-                  <h2 className="font-valley font-normal text-4xl sm:text-5xl lg:text-[54px] text-[#fbf7ee] tracking-[-0.014em] leading-[1.02]">
-                    Dispatch any missing address onto shortwave tape.
-                  </h2>
-                  <p className="font-manrope text-[15px] sm:text-base text-[#dfd6c7] leading-[1.68] max-w-xl">
-                    Valid station routes resolve cleanly with HTTP 200. Every mistyped or missing
-                    address returns a genuine HTTP 404 header and opens the 3D particle
-                    switchboard.
-                  </p>
-                </motion.div>
-
-                <motion.form
-                  custom={1}
-                  variants={CASCADE_ITEM}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true, amount: 0.12 }}
-                  whileHover={{ y: -3, transition: { duration: 0.28, ease: LUXURY_EASE } }}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    triggerReal404Navigation(customBrokenPath);
-                  }}
-                  className="lg:col-span-6 rounded-2xl border border-[#f5efe2]/16 bg-[#060706]/80 backdrop-blur-xl p-7 sm:p-9 shadow-[0_24px_64px_rgba(0,0,0,0.65)] ring-1 ring-inset ring-white/[0.06] flex flex-col justify-center space-y-5"
-                >
-                  <label
-                    htmlFor="bench-test-path"
-                    className="block font-mono text-[11px] uppercase tracking-[0.14em] text-[#d9c9b2]"
-                  >
-                    Test any broken URL · Full navigation with real HTTP 404
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input
-                      id="bench-test-path"
-                      type="text"
-                      value={customBrokenPath}
-                      onChange={(e) => setCustomBrokenPath(e.target.value)}
-                      placeholder="/a/b/c"
-                      className="flex-1 min-w-0 h-12 rounded-xl border border-[#f5efe2]/20 bg-[#0c0e0c]/90 px-4 font-mono text-sm text-[#fbf7ee] placeholder:text-[#847c6e] focus:border-[#e6c79c]/70 focus:outline-none transition-colors"
-                    />
-                    <motion.button
-                      type="submit"
-                      whileHover={{ y: -1 }}
-                      whileTap={{ scale: 0.98 }}
-                      className="inline-flex items-center justify-center gap-2 h-12 px-6 text-sm font-manrope font-semibold rounded-full bg-[#fbf7ee] text-[#151510] hover:bg-[#e6c79c] transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-[0_6px_20px_rgba(245,239,226,0.16)]"
-                    >
-                      <span>Open 404 Page</span>
-                      <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    </motion.button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-xs font-mono">
-                    <span className="text-[#a89f8f]">Quick routes:</span>
-                    {SAMPLE_BROKEN_ROUTES.map((sample) => (
-                      <a
-                        key={sample.path}
-                        href={sample.path}
-                        className="text-[#e6c79c] hover:text-[#fbf7ee] underline decoration-[#e6c79c]/45 hover:decoration-[#fbf7ee] underline-offset-4 transition-colors"
-                      >
-                        {sample.path}
-                      </a>
-                    ))}
-                  </div>
-                </motion.form>
-              </motion.section>
+              {/* Flagship Browser-Style URL Finder & Live 404 Dispatcher */}
+              <LobbyUrlFinderCard
+                onNavigate={onNavigate}
+                onTrigger404={triggerReal404Navigation}
+              />
 
               {/* Smoked-Glass Station Telemetry Strip */}
               <motion.section
@@ -480,7 +404,7 @@ curl -I http://localhost:3000/
                 >
                   {!archiveImgError ? (
                     <img
-                      src="/src/assets/images/archive_tape_reel_1795954749714.jpg"
+                      src={archiveTapeImg}
                       alt="Vintage aluminum magnetic tape reel resting beside brass toggle switches and a warm glowing vacuum tube"
                       referrerPolicy="no-referrer"
                       onError={() => setArchiveImgError(true)}

@@ -1,5 +1,5 @@
 {
-  "interceptedCount": 23,
+  "interceptedCount": 24,
   "entries": [
     {
       "id": "seed-1",
@@ -7,7 +7,8 @@
       "brokenPath": "/harbor/foghorn",
       "note": "Sweep slowly past 42 MHz if the needle drifts. Coffee is still warm in the lobby.",
       "frequency": "42.85 MHz",
-      "createdAt": "2026-11-29T01:40:00.000Z"
+      "createdAt": "2026-11-29T01:40:00.000Z",
+      "echoes": 1
     },
     {
       "id": "seed-2",
@@ -15,7 +16,8 @@
       "brokenPath": "/abotu",
       "note": "Mistyped the credits route at 2 AM and ended up listening to the relay static.",
       "frequency": "41.30 MHz",
-      "createdAt": "2026-11-29T02:15:00.000Z"
+      "createdAt": "2026-11-29T02:15:00.000Z",
+      "echoes": 0
     },
     {
       "id": "seed-3",
@@ -23,10 +25,16 @@
       "brokenPath": "/deep/lost/page",
       "note": "Tested channel 40.40 on a hunch. Keep poking the Morse key.",
       "frequency": "40.40 MHz",
-      "createdAt": "2026-11-29T03:05:00.000Z"
+      "createdAt": "2026-11-29T03:05:00.000Z",
+      "echoes": 0
     }
   ],
   "recentLostPaths": [
+    {
+      "path": "/this-does-not-exist",
+      "frequency": 44.55,
+      "seenAt": "2026-11-30T10:50:05.647Z"
+    },
     {
       "path": "/harbor/foghorn",
       "frequency": 42.85,

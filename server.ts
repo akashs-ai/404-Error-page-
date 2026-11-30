@@ -24,6 +24,7 @@ interface GuestbookEntry {
   note: string;
   frequency: string;
   createdAt: string;
+  echoes?: number;
 }
 
 interface PhantomTrace {
@@ -66,6 +67,7 @@ const DEFAULT_STORE: StoreState = {
       note: 'Sweep slowly past 42 MHz if the needle drifts. Coffee is still warm in the lobby.',
       frequency: '42.85 MHz',
       createdAt: '2026-11-29T01:40:00.000Z',
+      echoes: 4,
     },
     {
       id: 'seed-2',
@@ -74,6 +76,7 @@ const DEFAULT_STORE: StoreState = {
       note: 'Mistyped the credits route at 2 AM and ended up listening to the relay static.',
       frequency: '41.30 MHz',
       createdAt: '2026-11-29T02:15:00.000Z',
+      echoes: 2,
     },
     {
       id: 'seed-3',
@@ -82,6 +85,7 @@ const DEFAULT_STORE: StoreState = {
       note: 'Tested channel 40.40 on a hunch. Keep poking the Morse key.',
       frequency: '40.40 MHz',
       createdAt: '2026-11-29T03:05:00.000Z',
+      echoes: 5,
     },
   ],
   recentLostPaths: [
@@ -122,12 +126,23 @@ function hydrateStore(parsed: Partial<StoreState>): StoreState {
     }
   }
 
+  const rawEntries = Array.isArray(parsed.entries)
+    ? parsed.entries
+    : structuredClone(DEFAULT_STORE.entries);
+  const hydratedEntries: GuestbookEntry[] = rawEntries.map((entry) => ({
+    ...entry,
+    echoes:
+      typeof entry.echoes === 'number' && Number.isFinite(entry.echoes) && entry.echoes >= 0
+        ? Math.floor(entry.echoes)
+        : 0,
+  }));
+
   return {
     interceptedCount:
       typeof parsed.interceptedCount === 'number' && Number.isFinite(parsed.interceptedCount)
         ? parsed.interceptedCount
         : DEFAULT_STORE.interceptedCount,
-    entries: Array.isArray(parsed.entries) ? parsed.entries : structuredClone(DEFAULT_STORE.entries),
+    entries: hydratedEntries,
     recentLostPaths: Array.isArray(parsed.recentLostPaths)
       ? parsed.recentLostPaths.slice(0, 16)
       : structuredClone(DEFAULT_STORE.recentLostPaths),
@@ -162,17 +177,24 @@ function loadStore(): StoreState {
 
 function saveStore(state: StoreState): boolean {
   memoryStore = state;
+  const tmpFile = `${GUESTBOOK_FILE}.${process.pid}.${Date.now()}.${Math.random()
+    .toString(36)
+    .slice(2, 6)}.tmp`;
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     const serialized = JSON.stringify(state, null, 2);
-    const tmpFile = `${GUESTBOOK_FILE}.tmp`;
     fs.writeFileSync(tmpFile, serialized, 'utf8');
     fs.renameSync(tmpFile, GUESTBOOK_FILE);
     storageWritable = true;
     return true;
   } catch {
+    try {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    } catch {
+      // Ignore temp cleanup failure
+    }
     try {
       fs.writeFileSync(GUESTBOOK_FILE, JSON.stringify(state, null, 2), 'utf8');
       storageWritable = true;
@@ -224,12 +246,34 @@ async function startServer() {
   // Health & Database Verification Endpoint
   app.get('/api/health', (_req, res) => {
     const store = loadStore();
+    const totalEchoes = store.entries.reduce((sum, e) => sum + (e.echoes ?? 0), 0);
     res.json({
       status: 'ok',
       database: storageWritable ? 'json-file-writable' : 'memory-fallback',
       interceptedCount: store.interceptedCount,
       guestbookCount: store.entries.length,
       phantomTraceCount: store.recentLostPaths.length,
+      totalEchoes,
+    });
+  });
+
+  // Live Route Probe API for the Lobby URL Finder & Dispatcher
+  app.get('/api/probe', (req, res) => {
+    const rawInput = sanitizeText(req.query.path, 120) || '/';
+    const stripped = rawInput
+      .replace(/^https?:\/\/[^/]+/i, '')
+      .split('?')[0]
+      .split('#')[0];
+    const withSlash = stripped.startsWith('/') ? stripped : `/${stripped}`;
+    const normalized = normalizePath(withSlash);
+    const isKnown = KNOWN_ROUTES.has(normalized);
+    const frequency = computeFrequencyForPath(normalized);
+
+    res.json({
+      normalizedPath: normalized,
+      isKnown,
+      expectedStatus: isKnown ? 200 : 404,
+      frequency,
     });
   });
 
@@ -262,11 +306,26 @@ async function startServer() {
       note,
       frequency,
       createdAt: new Date().toISOString(),
+      echoes: 0,
     };
 
     store.entries = [entry, ...store.entries].slice(0, 50);
     const persisted = saveStore(store);
     res.status(201).json({ entry, entries: store.entries.slice(0, 30), persisted });
+  });
+
+  // Haunted Lantern Echo Reaction on Guestbook Entries
+  app.post('/api/guestbook/:id/echo', (req, res) => {
+    const id = sanitizeText(req.params.id, 64);
+    const store = loadStore();
+    const target = store.entries.find((e) => e.id === id);
+    if (!target) {
+      res.status(404).json({ error: 'Guestbook entry not found.' });
+      return;
+    }
+    target.echoes = Math.min(9999, (target.echoes ?? 0) + 1);
+    const persisted = saveStore(store);
+    res.json({ entry: target, entries: store.entries.slice(0, 30), persisted });
   });
 
   // Arcade Station High Scores API (with offline localStorage fallback on client)

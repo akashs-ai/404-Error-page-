@@ -119,20 +119,23 @@ export const FernhollowValleyLobby: React.FC<FernhollowValleyLobbyProps> = ({
                 onPointerLeave={() => valleyRef.current?.stopHoverTransition()}
                 onFocus={() => valleyRef.current?.startHoverTransition()}
                 onBlur={() => valleyRef.current?.stopHoverTransition()}
-                aria-label="Explore the 404 Switchboard bench tester"
-                className={`mt-[26px] min-[821px]:mt-[calc(34*var(--u))] w-[54px] h-[54px] min-[821px]:w-[calc(58*var(--u))] min-[821px]:h-[calc(58*var(--u))] rounded-full border-[1.5px] border-[#f5efe2] text-[#f5efe2] hover:bg-[#f5efe2] hover:text-[#151510] transition-colors duration-300 grid place-items-center cursor-pointer ${
+                aria-label="Open URL Finder and 404 Switchboard"
+                className={`mt-[26px] min-[821px]:mt-[calc(34*var(--u))] inline-flex items-center gap-3 px-6 h-[50px] min-[821px]:h-[calc(54*var(--u))] rounded-full border-[1.5px] border-[#f5efe2]/85 bg-[#060706]/38 backdrop-blur-md text-[#f5efe2] hover:bg-[#f5efe2] hover:text-[#151510] transition-colors duration-300 cursor-pointer whitespace-nowrap ${
                   heroOpacity > 0.15 ? 'pointer-events-auto' : 'pointer-events-none'
                 }`}
               >
+                <span className="font-manrope text-xs sm:text-sm font-medium tracking-[0.06em] uppercase">
+                  Search URL or Test 404
+                </span>
                 <svg
                   viewBox="0 0 24 24"
-                  className="w-[20px] h-[20px] min-[821px]:w-[calc(22*var(--u))] min-[821px]:h-[calc(22*var(--u))] fill-none stroke-current"
+                  className="w-[18px] h-[18px] fill-none stroke-current shrink-0"
                   strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
                 >
-                  <path d="M4 12h16M14 6l6 6-6 6" />
+                  <path d="M12 5v14M6 13l6 6 6-6" />
                 </svg>
               </button>
             </div>

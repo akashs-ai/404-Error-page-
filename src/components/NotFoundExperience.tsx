@@ -4,7 +4,10 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUpRight,
+  Check,
+  Copy,
   Download,
+  Flame,
   Gamepad2,
   Home,
   Radio,
@@ -39,6 +42,7 @@ interface GuestbookEntry {
   note: string;
   frequency: string;
   createdAt: string;
+  echoes?: number;
 }
 
 interface PhantomTrace {
@@ -105,10 +109,13 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
   const [shapeOverride, setShapeOverride] = useState<number | null>(null);
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
   const [sweepActive, setSweepActive] = useState(false);
+  const [lanternOn, setLanternOn] = useState(false);
+  const [copiedCard, setCopiedCard] = useState(false);
 
   // Guestbook & live server phantom traces state
   const [entries, setEntries] = useState<GuestbookEntry[]>([]);
   const [recentLostPaths, setRecentLostPaths] = useState<PhantomTrace[]>([]);
+  const [echoedIds, setEchoedIds] = useState<Record<string, boolean>>({});
   const [loadingGuestbook, setLoadingGuestbook] = useState(true);
   const [callsign, setCallsign] = useState('');
   const [note, setNote] = useState('');
@@ -116,6 +123,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
   const [guestbookFeedback, setGuestbookFeedback] = useState<string | null>(null);
 
   const wasLockedRef = useRef(false);
+  const lanternOverlayRef = useRef<HTMLDivElement | null>(null);
   const arcadePlayingRef = useRef(false);
   const handleArcadePlayChange = useCallback((playing: boolean) => {
     arcadePlayingRef.current = playing;
@@ -348,6 +356,17 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
     });
   }, []);
 
+  // Lightweight zero-rerender pointer tracking for Ghost Lantern spotlight
+  useEffect(() => {
+    if (!lanternOn || reduceMotion) return;
+    const onPointerMove = (e: PointerEvent) => {
+      if (!lanternOverlayRef.current) return;
+      lanternOverlayRef.current.style.background = `radial-gradient(360px circle at ${e.clientX}px ${e.clientY}px, rgba(230, 199, 156, 0.14) 0%, rgba(229, 141, 99, 0.05) 38%, rgba(9, 9, 12, 0.36) 76%, rgba(5, 5, 7, 0.56) 100%)`;
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onPointerMove);
+  }, [lanternOn, reduceMotion]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (arcadePlayingRef.current) return;
@@ -360,6 +379,10 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
         e.preventDefault();
         const next = audioEngine.toggle();
         setAudioOn(next);
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        setLanternOn((prev) => !prev);
+        audioEngine.playRelayClick();
       } else if (e.key === 's' || e.key === 'S') {
         e.preventDefault();
         handleMorseTap();
@@ -374,6 +397,62 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleMorseTap, handleStepFreq]);
+
+  const handleCopySignalCard = useCallback(() => {
+    const slip = [
+      'MERIDIAN RELAY 404 · HAUNTED SIGNAL RECEIPT',
+      `Intercepted Route: ${profile.path}`,
+      `Resonant Channel: ${profile.targetFreq.toFixed(2)} MHz · ${profile.trunkCode}`,
+      `Sector: ${profile.sectorName}`,
+      `Crossing: #${visitHistory?.count || 1} · Vault 40.40 MHz Unlocked`,
+      `"${profile.operatorQuote}"`,
+    ].join('\n');
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(slip)
+        .then(() => {
+          setCopiedCard(true);
+          window.setTimeout(() => setCopiedCard(false), 2400);
+        })
+        .catch(() => undefined);
+    }
+  }, [profile, visitHistory]);
+
+  const handleEchoEntry = useCallback(
+    async (entryId: string) => {
+      if (echoedIds[entryId] || entryId.startsWith('offline-')) return;
+      setEchoedIds((prev) => ({ ...prev, [entryId]: true }));
+      audioEngine.playRelayClick();
+
+      // Optimistic count bump
+      setEntries((prev) =>
+        prev.map((item) =>
+          item.id === entryId ? { ...item, echoes: (item.echoes ?? 0) + 1 } : item
+        )
+      );
+
+      if (!isOnline) return;
+      try {
+        const res = await fetch(`/api/guestbook/${encodeURIComponent(entryId)}/echo`, {
+          method: 'POST',
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.entries)) {
+            setEntries(data.entries);
+            try {
+              window.localStorage.setItem(GUESTBOOK_CACHE_KEY, JSON.stringify(data.entries));
+            } catch {
+              // Ignore storage write errors
+            }
+          }
+        }
+      } catch {
+        // Keep optimistic state if network flakes
+      }
+    },
+    [echoedIds, isOnline]
+  );
 
   const handleGoBack = () => {
     if (window.history.length > 1 && document.referrer.startsWith(window.location.origin)) {
@@ -480,6 +559,19 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
           className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_55%_42%_at_50%_18%,rgba(230,199,156,0.065)_0%,rgba(9,9,12,0)_72%),radial-gradient(ellipse_48%_40%_at_82%_84%,rgba(229,141,99,0.05)_0%,rgba(9,9,12,0)_70%)]"
         />
 
+        {/* Optional Ghost Lantern Atmospheric Beam (World: Haunted) */}
+        {lanternOn && !reduceMotion && (
+          <div
+            ref={lanternOverlayRef}
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-[25] transition-opacity duration-300"
+            style={{
+              background:
+                'radial-gradient(360px circle at 50% 40%, rgba(230, 199, 156, 0.14) 0%, rgba(229, 141, 99, 0.05) 38%, rgba(9, 9, 12, 0.34) 76%, rgba(5, 5, 7, 0.54) 100%)',
+            }}
+          />
+        )}
+
         {/* 60,000-Particle Morphing WebGL Sculptures + Twinkling Grain Shader */}
         <ParticleField3D
           clarity={clarity}
@@ -563,6 +655,28 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                   <VolumeX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 )}
                 <span>{audioOn ? t.audioActive : t.audioMuted}</span>
+              </button>
+
+              <button
+                type="button"
+                data-cursor="80"
+                onClick={() => {
+                  setLanternOn((prev) => !prev);
+                  audioEngine.playRelayClick();
+                }}
+                aria-pressed={lanternOn}
+                title="Toggle Ghost Lantern to illuminate hidden spectral operator notes (Shortcut: L)"
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                  lanternOn
+                    ? 'border-[#e58d63]/65 bg-[#221611]/90 text-[#faf5ec]'
+                    : 'border-[#faf5ec]/12 bg-[#111014]/80 text-[#c8bfb0] hover:border-[#faf5ec]/25 hover:text-[#faf5ec]'
+                }`}
+              >
+                <Flame
+                  className={`w-3.5 h-3.5 shrink-0 ${lanternOn ? 'text-[#e58d63]' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{lanternOn ? 'Lantern On' : 'Lantern'}</span>
               </button>
 
               <button
@@ -1070,13 +1184,29 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                 </div>
 
                 <AnimatePresence>
+                  {lanternOn && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.35, ease: LUXURY_EASE }}
+                      className="rounded-xl border border-[#e6c79c]/28 bg-[#15120f]/90 px-4 py-3 text-xs font-mono text-[#e6c79c] leading-relaxed"
+                    >
+                      Spectral Margin Note · Oct 1974: &ldquo;If the copper goes quiet on{' '}
+                      {profile.trunkCode}, tune straight to 40.40 MHz or strike the Morse key (S)
+                      three times before the watch changes.&rdquo;
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <AnimatePresence>
                   {vaultUnlocked && (
                     <motion.div
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.45, ease: LUXURY_EASE }}
-                      className="rounded-xl border border-[#e58d63]/40 bg-[#1c1310]/85 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      className="rounded-xl border border-[#e58d63]/40 bg-[#1c1310]/85 p-4 flex flex-col gap-4"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 text-xs font-mono text-[#e58d63]">
@@ -1087,15 +1217,30 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                           &ldquo;{profile.operatorQuote}&rdquo;
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        data-cursor="80"
-                        onClick={() => downloadSignalReceiptSVG(profile, visitHistory?.count || 1)}
-                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-full border border-[#e6c79c]/45 bg-[#0b0a0e] text-[#faf5ec] hover:border-[#faf5ec] transition-colors shrink-0 cursor-pointer whitespace-nowrap"
-                      >
-                        <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{t.downloadKeepsake}</span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          data-cursor="80"
+                          onClick={() => downloadSignalReceiptSVG(profile, visitHistory?.count || 1)}
+                          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-full border border-[#e6c79c]/45 bg-[#0b0a0e] text-[#faf5ec] hover:border-[#faf5ec] transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+                        >
+                          <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t.downloadKeepsake}</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-cursor="80"
+                          onClick={handleCopySignalCard}
+                          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-full border border-[#faf5ec]/18 bg-[#0b0a0e]/80 text-[#e6c79c] hover:border-[#e6c79c] hover:text-[#faf5ec] transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+                        >
+                          {copiedCard ? (
+                            <Check className="w-3.5 h-3.5 shrink-0 text-[#b8cca9]" aria-hidden="true" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{copiedCard ? 'Copied Signal Card' : 'Copy Signal Card'}</span>
+                        </button>
+                      </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -1327,30 +1472,67 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                   )}
                 </form>
 
-                <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
                   {loadingGuestbook ? (
                     <p className="text-xs font-mono text-[#9b9284]">Loading paper log...</p>
                   ) : entries.length === 0 ? (
                     <p className="text-xs font-mono text-[#9b9284]">No entries logged yet.</p>
                   ) : (
-                    entries.slice(0, 8).map((entry) => (
-                      <article
-                        key={entry.id}
-                        className="rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-4 py-3 space-y-1 hover:border-[#faf5ec]/18 transition-colors"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#9b9284]">
-                          <span className="text-[#faf5ec] font-medium">{entry.callsign}</span>
-                          <span className="tabular-nums text-[#e6c79c]/80">
-                            {entry.brokenPath} · {entry.frequency}
-                          </span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-[#d4cbbd] leading-relaxed">
-                          {entry.note}
-                        </p>
-                      </article>
-                    ))
+                    entries.slice(0, 8).map((entry) => {
+                      const hasEchoed = Boolean(echoedIds[entry.id]);
+                      const echoCount = entry.echoes ?? 0;
+                      return (
+                        <article
+                          key={entry.id}
+                          className="rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-4 py-3 space-y-2 hover:border-[#faf5ec]/18 transition-colors"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#9b9284]">
+                            <span className="text-[#faf5ec] font-medium">{entry.callsign}</span>
+                            <span className="tabular-nums text-[#e6c79c]/80">
+                              {entry.brokenPath} · {entry.frequency}
+                            </span>
+                          </div>
+                          <p className="text-xs sm:text-sm text-[#d4cbbd] leading-relaxed">
+                            {entry.note}
+                          </p>
+                          <div className="flex items-center justify-between pt-0.5">
+                            <span className="font-mono text-[10px] text-[#7c7468]">
+                              {entry.id.startsWith('offline-')
+                                ? 'Queued for sync'
+                                : 'Persisted in station log'}
+                            </span>
+                            {!entry.id.startsWith('offline-') && (
+                              <button
+                                type="button"
+                                onClick={() => void handleEchoEntry(entry.id)}
+                                disabled={hasEchoed}
+                                aria-label={`Leave a lantern echo on ${entry.callsign}'s note (${echoCount} echoes)`}
+                                className={`inline-flex items-center gap-1.5 text-[11px] font-mono tabular-nums transition-colors cursor-pointer ${
+                                  hasEchoed
+                                    ? 'text-[#e58d63] cursor-default'
+                                    : 'text-[#9b9284] hover:text-[#e6c79c]'
+                                }`}
+                              >
+                                <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>
+                                  {hasEchoed ? 'Echoed' : 'Echo'} · {echoCount}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })
                   )}
                 </div>
+
+                {lanternOn && (
+                  <p className="pt-2 border-t border-[#faf5ec]/10 font-mono text-xs text-[#e58d63]/90">
+                    Lantern Reveal: Every echo stamped here stays warm in{' '}
+                    <code className="text-[#faf5ec]">data/guestbook.json</code> for the next lost
+                    traveler.
+                  </p>
+                )}
               </div>
 
               {/* Right Column stays open for the 3D Ionic Column, with refined bottom return card */}

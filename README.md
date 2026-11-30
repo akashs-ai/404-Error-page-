@@ -18,10 +18,12 @@ When a visitor requests any missing URL — shallow (`/ghost`) or deeply nested 
 1. **Escalating 1st / 2nd / 3rd Visit Surprises (Anomaly 404.1)**
    - **Crossing #1 (First Crossing)**: Opens a fresh deterministic magnetic tape reel hashed uniquely to the visitor's broken path (`38.20`–`47.80 MHz`), with a 60,000-particle morphing Three.js sculpture (`Beacon` → `Dome` → `Ionic Column`) and live oscilloscope.
    - **Crossing #2 (Second Crossing)**: The Night Operator remembers the exact previous broken route the visitor wandered into and hints at **Vault Channel 40.40 MHz**.
-   - **Crossing #3+ (Vault Awakened)**: Automatically unseals **Channel 40.40 (The Vault Tape)** and unlocks a downloadable archival **Signal Receipt SVG** keepsake stamped with the visitor's route and crossing count (also unlockable early by tuning `40.40 MHz` or tapping the Morse key `S` 3 times).
-   - **Live Server-Wide Phantom Traces**: Displays recent broken URLs intercepted from other visitors on the server; clicking any trace immediately tunes the receiver dial to that phantom's frequency.
+   - **Crossing #3+ (Vault Awakened)**: Automatically unseals **Channel 40.40 (The Vault Tape)** and unlocks both a downloadable archival **Signal Receipt SVG** keepsake and a one-click **Copy Signal Card** slip stamped with the visitor's route and crossing count (also unlockable early by tuning `40.40 MHz` or tapping the Morse key `S` 3 times).
+   - **Ghost Lantern Mode (`L`)**: Toggleable atmospheric spectral spotlight that reveals hidden 1974 operator margin whispers pointing toward Vault Channel `40.40 MHz` and the Morse key (accessible in Calm Mode as well).
+   - **Live Server-Wide Phantom Traces & Guestbook Echoes**: Displays recent broken URLs intercepted from other visitors on the server (click any trace to tune the dial), and lets visitors leave persistent **Echo** lantern reactions on fellow travelers' Guestbook notes.
 
 2. **Helpfulness While Lost (Anomaly 404.2)**
+   - **Flagship Lobby URL Finder (`/` shortcut)**: Full-width browser-style address bar on `/` with live HTTP `200` / `404` status preview (`/api/probe`), instant working-page search, random haunted route generator, and one-click hackathon 404 test links.
    - Always-visible **Return Home (`/`)** and **Go Back** buttons (safe even inside fresh tabs with zero history).
    - Levenshtein typo-recovery engine (e.g. `/abotu` suggests `/about`), live route search directory, and plain-language explanations in **English (`EN`)**, **Hindi (`हिन्दी`)**, and **Japanese (`日本語`)**.
 
@@ -44,9 +46,9 @@ When a visitor requests any missing URL — shallow (`/ghost`) or deeply nested 
 
 ## Backend Database & API Verification
 
-The Express backend persists data atomically (`data/guestbook.json.tmp` → rename to `data/guestbook.json`) with an in-memory cache and safe hydration for:
+The Express backend persists data atomically (unique temp file → atomic rename to `data/guestbook.json`) with an in-memory cache and safe hydration for:
 - `interceptedCount` — total missing URLs intercepted across the server
-- `entries` — persistent **Guestbook of the Lost**
+- `entries` — persistent **Guestbook of the Lost** with live `echoes` counts
 - `recentLostPaths` — live **Phantom Traces** of recent missing URLs + deterministic frequencies
 - `arcadeRecords` — server-wide **Offline Arcade Station Records** across all 4 games
 
@@ -66,8 +68,9 @@ curl -I http://localhost:3000/ghost
 curl -I http://localhost:3000/deep/lost/page
 curl -I http://localhost:3000/missing.js
 
-# Backend Database Health & Data APIs
+# Backend Database Health, Route Probe & Data APIs
 curl http://localhost:3000/api/health
+curl "http://localhost:3000/api/probe?path=/deep/lost/page"
 curl http://localhost:3000/api/stats
 curl http://localhost:3000/api/guestbook
 curl http://localhost:3000/api/arcade/scores
