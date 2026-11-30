@@ -43,13 +43,13 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
   const defaultSurfaceClasses = overlay
     ? `backdrop-blur-md border-b transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isScrolled
-          ? 'bg-[#0b0a08]/78 border-[#f5efe2]/15 shadow-[0_12px_36px_rgba(0,0,0,0.42)]'
+          ? 'bg-[#0a0608]/84 border-[#ff5c61]/22 shadow-[0_12px_36px_rgba(0,0,0,0.58)]'
           : 'bg-transparent border-transparent shadow-none'
       }`
     : `backdrop-blur-md border-b transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isScrolled
-          ? 'bg-[#0b0a08]/80 border-[#f5efe2]/15 shadow-[0_12px_36px_rgba(0,0,0,0.42)]'
-          : 'bg-[#0b0a08]/55 border-transparent shadow-none'
+          ? 'bg-[#0a0608]/86 border-[#ff5c61]/22 shadow-[0_12px_36px_rgba(0,0,0,0.58)]'
+          : 'bg-[#0a0608]/62 border-transparent shadow-none'
       }`;
 
   const surfaceClasses = className ?? defaultSurfaceClasses;
@@ -97,8 +97,8 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
                     aria-current={active ? 'page' : undefined}
                     className={`whitespace-nowrap shrink-0 transition-all duration-300 ${
                       active
-                        ? 'text-[#f5efe2] underline underline-offset-8 decoration-[#d9b892]'
-                        : 'text-[#f5efe2] hover:opacity-60'
+                        ? 'text-[#f5efe2] underline underline-offset-8 decoration-[#ff5c61]'
+                        : 'text-[#f5efe2] hover:opacity-65'
                     }`}
                   >
                     {item.label}
@@ -110,7 +110,7 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
             <button
               type="button"
               onClick={onTest404}
-              className="inline-flex items-center justify-center rounded-full bg-[#f5efe2] text-[#151510] hover:bg-[#e8dec9] hover:-translate-y-px transition-all duration-300 h-[40px] px-[18px] text-[12px] min-[821px]:h-[calc(46*var(--u))] min-[821px]:px-[calc(26*var(--u))] min-[821px]:text-[calc(14.5*var(--u))] font-manrope font-medium whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center rounded-full bg-[#f5efe2] text-[#151510] hover:bg-[#ff5c61] hover:text-[#0b0507] hover:-translate-y-px transition-all duration-300 h-[40px] px-[18px] text-[12px] min-[821px]:h-[calc(46*var(--u))] min-[821px]:px-[calc(26*var(--u))] min-[821px]:text-[calc(14.5*var(--u))] font-manrope font-medium whitespace-nowrap shrink-0 cursor-pointer"
             >
               Test a 404
             </button>
@@ -119,7 +119,7 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
 
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#d9b892]/40 to-transparent transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#ff5c61]/48 to-transparent transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             isScrolled ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -163,7 +163,7 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
                   aria-current={active ? 'page' : undefined}
                   className={`whitespace-nowrap shrink-0 transition-all duration-300 ${
                     active
-                      ? 'text-[#f5efe2] underline underline-offset-8 decoration-[#d9b892]'
+                      ? 'text-[#f5efe2] underline underline-offset-8 decoration-[#ff5c61]'
                       : 'text-[#cbbda8] hover:text-[#f5efe2]'
                   }`}
                 >
@@ -176,7 +176,7 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
           <button
             type="button"
             onClick={onTest404}
-            className="inline-flex items-center justify-center rounded-full bg-[#f5efe2] text-[#151510] hover:bg-[#e8dec9] hover:-translate-y-px transition-all duration-300 px-5 h-[40px] font-manrope text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center rounded-full bg-[#f5efe2] text-[#151510] hover:bg-[#ff5c61] hover:text-[#0b0507] hover:-translate-y-px transition-all duration-300 px-5 h-[40px] font-manrope text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
           >
             Test a 404
           </button>
@@ -186,7 +186,7 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
       <nav
         aria-label="Mobile station navigation"
         className={`flex md:hidden items-center justify-between gap-2 px-4 py-2.5 border-t font-manrope text-xs font-medium uppercase tracking-[0.12em] overflow-x-auto transition-colors duration-500 ${
-          isScrolled ? 'border-[#f5efe2]/14' : 'border-transparent'
+          isScrolled ? 'border-[#ff5c61]/18' : 'border-transparent'
         }`}
       >
         {NAV_LINKS.map((item) => {
@@ -201,7 +201,7 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
               }}
               aria-current={active ? 'page' : undefined}
               className={`whitespace-nowrap shrink-0 py-1 px-2.5 rounded transition-colors duration-300 ${
-                active ? 'text-[#f5efe2] bg-[#1b1813]' : 'text-[#b9a993] hover:text-[#f5efe2]'
+                active ? 'text-[#f5efe2] bg-[#1e0d12]' : 'text-[#b9a993] hover:text-[#f5efe2]'
               }`}
             >
               {item.label}
@@ -212,7 +212,7 @@ export const SurfaceHeader: React.FC<SurfaceHeaderProps> = ({
 
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#d9b892]/40 to-transparent transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#ff5c61]/48 to-transparent transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           isScrolled ? 'opacity-100' : 'opacity-0'
         }`}
       />

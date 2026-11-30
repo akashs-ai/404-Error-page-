@@ -86,7 +86,7 @@ export const FernhollowValleyLobby: React.FC<FernhollowValleyLobbyProps> = ({
         <div className="sticky top-0 h-[100svh] min-h-[600px] w-full overflow-hidden">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_48%_at_50%_48%,rgba(6,6,7,0.48)_0%,rgba(6,6,7,0)_100%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_48%_at_50%_48%,rgba(14,6,9,0.56)_0%,rgba(8,4,6,0.18)_72%,rgba(6,3,5,0.45)_100%)]"
           />
 
           <div
@@ -101,14 +101,17 @@ export const FernhollowValleyLobby: React.FC<FernhollowValleyLobbyProps> = ({
               }}
               className="pointer-events-none absolute left-[20px] right-[20px] min-[821px]:left-0 min-[821px]:right-0 top-1/2 flex flex-col items-center text-center will-change-transform"
             >
-              <h1 className="font-valley font-normal text-[#f5efe2] text-[clamp(64px,19vw,96px)] min-[821px]:text-[calc(158*var(--u))] leading-[0.92] tracking-[-0.012em] whitespace-normal min-[821px]:whitespace-nowrap">
+              <p className="mb-3 font-mono text-[11px] sm:text-xs uppercase tracking-[0.26em] text-[#ff5c61]/90">
+                Station Meridian · 1974 Dead-Letter Relay
+              </p>
+              <h1 className="font-valley font-normal text-[#f5efe2] text-[clamp(64px,19vw,96px)] min-[821px]:text-[calc(158*var(--u))] leading-[0.92] tracking-[-0.012em] whitespace-normal min-[821px]:whitespace-nowrap drop-shadow-[0_14px_42px_rgba(0,0,0,0.65)]">
                 Lost, not gone.
               </h1>
 
-              <p className="mt-[28px] min-[821px]:mt-[calc(48*var(--u))] font-manrope font-normal text-[17px] min-[821px]:text-[calc(20*var(--u))] leading-[1.3] text-[#f5efe2]">
-                Rooted in shortwave.
+              <p className="mt-[24px] min-[821px]:mt-[calc(42*var(--u))] font-manrope font-normal text-[16px] min-[821px]:text-[calc(20*var(--u))] leading-[1.4] text-[#e9dfd0] max-w-xl">
+                An abandoned North Atlantic switchboard beneath the valley.
                 <br />
-                Built for the unrouted.
+                Every broken link still hums on shortwave tape below.
               </p>
 
               <button

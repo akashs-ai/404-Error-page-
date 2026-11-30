@@ -45,12 +45,12 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Deep midnight obsidian CRT background matching upgraded glass cards
-      ctx.fillStyle = '#09090c';
+      // Haunted 1974 blackout-cabinet CRT backdrop (#0d0709)
+      ctx.fillStyle = '#0d0709';
       ctx.fillRect(0, 0, width, height);
 
-      // Etched warm hairline graticule
-      ctx.strokeStyle = 'rgba(230, 199, 156, 0.07)';
+      // Etched spectral hairline graticule
+      ctx.strokeStyle = 'rgba(255, 92, 97, 0.08)';
       ctx.lineWidth = 1;
       const cols = 8;
       const rows = 4;
@@ -83,8 +83,10 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
       const clampedOffset = Math.max(-0.5, Math.min(0.5, delta / 4));
       const targetX = width / 2 + clampedOffset * width;
       ctx.strokeStyle = isSecretChannel
-        ? 'rgba(229, 141, 99, 0.52)'
-        : 'rgba(230, 199, 156, 0.36)';
+        ? 'rgba(255, 92, 97, 0.6)'
+        : isLocked
+          ? 'rgba(157, 255, 122, 0.52)'
+          : 'rgba(230, 199, 156, 0.36)';
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(targetX, 12);
@@ -92,17 +94,17 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Waveform trace (Champagne Gold #e6c79c when tuning, Warm Ivory #faf5ec when locked, Ember Copper #e58d63 on Vault)
+      // Waveform trace: Tuning Phosphor (#9dff7a) when locked, Recording Crimson (#ff5c61) on Vault 40.40, Aged Brass (#e6c79c) while drifting
       const midY = height / 2;
       const amp = height * (0.14 + clarity * 0.21 + (morsePulse > 0 ? 0.05 : 0));
       const noiseScale = (1 - clarity) * (height * 0.16);
       const waveFreq = 0.02 + (frequency - 38) * 0.0028;
 
-      const traceColor = isSecretChannel ? '#e58d63' : isLocked ? '#faf5ec' : '#e6c79c';
+      const traceColor = isSecretChannel ? '#ff5c61' : isLocked ? '#9dff7a' : '#e6c79c';
       ctx.strokeStyle = traceColor;
       ctx.lineWidth = isLocked || isSecretChannel ? 2.4 : 1.75;
       ctx.shadowColor = traceColor;
-      ctx.shadowBlur = isLocked || isSecretChannel ? 12 : 5;
+      ctx.shadowBlur = isLocked || isSecretChannel ? 14 : 6;
 
       ctx.beginPath();
       for (let x = 0; x <= width; x += 2) {
@@ -123,8 +125,10 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
       // Secondary ghost trace when close to lock
       if (clarity > 0.35) {
         ctx.strokeStyle = isSecretChannel
-          ? 'rgba(229, 141, 99, 0.28)'
-          : 'rgba(230, 199, 156, 0.28)';
+          ? 'rgba(255, 92, 97, 0.32)'
+          : isLocked
+            ? 'rgba(157, 255, 122, 0.28)'
+            : 'rgba(230, 199, 156, 0.26)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let x = 0; x <= width; x += 4) {
@@ -163,7 +167,7 @@ export const OscilloscopeCanvas: React.FC<OscilloscopeCanvasProps> = ({
   };
 
   return (
-    <div className="relative rounded-xl border border-[#faf5ec]/12 bg-[#09090c] overflow-hidden ring-1 ring-inset ring-white/[0.04]">
+    <div className="relative rounded-xl border border-[#ff5c61]/18 bg-[#0d0709] overflow-hidden ring-1 ring-inset ring-white/[0.04]">
       <canvas
         ref={canvasRef}
         onPointerMove={handlePointerMove}

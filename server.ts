@@ -384,7 +384,7 @@ async function startServer() {
     res.json({ interceptedCount: store.interceptedCount });
   });
 
-  app.all('/api/{*splat}', (_req, res) => {
+  app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API signal route not found', status: 404 });
   });
 

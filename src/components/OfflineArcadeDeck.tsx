@@ -1381,28 +1381,28 @@ export const OfflineArcadeDeck: React.FC<OfflineArcadeDeckProps> = ({
       aria-labelledby="offline-arcade-heading"
       className="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-12"
     >
-      <div className="relative overflow-hidden rounded-2xl border border-[#faf5ec]/12 bg-[#111014]/78 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.58)] ring-1 ring-inset ring-white/[0.05] p-6 sm:p-8 space-y-6 transition-colors duration-300 hover:border-[#e6c79c]/24">
+      <div className="relative overflow-hidden rounded-2xl border border-[#faf5ec]/12 bg-[#12090c]/82 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.68)] ring-1 ring-inset ring-white/[0.04] p-6 sm:p-8 space-y-6 transition-colors duration-300 hover:border-[#ff5c61]/30">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e6c79c]/40 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff5c61]/48 to-transparent"
         />
 
         {/* Header & Game Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[#faf5ec]/10">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#e6c79c] tabular-nums">
-              <Gamepad2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <Gamepad2 className="w-3.5 h-3.5 shrink-0 text-[#ff5c61]" aria-hidden="true" />
               <span>Offline 404 Arcade</span>
               <span aria-hidden="true" className="text-[#faf5ec]/20">
                 ·
               </span>
               {!isOnline ? (
-                <span className="inline-flex items-center gap-1 text-[#e58d63]">
+                <span className="inline-flex items-center gap-1 text-[#ff5c61]">
                   <WifiOff className="w-3 h-3" aria-hidden="true" />
                   <span>Playing Offline</span>
                 </span>
               ) : (
-                <span className="text-[#b8cca9]">
+                <span className="text-[#9dff7a]">
                   {offlineReady ? 'Cached for Offline Play' : '100% Local & Offline Ready'}
                 </span>
               )}

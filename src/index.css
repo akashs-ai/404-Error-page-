@@ -10,7 +10,7 @@
 
 @layer base {
   html {
-    background-color: #0b0a08;
+    background-color: #0a0608;
     color: #f5efe2;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
@@ -18,7 +18,7 @@
   }
 
   body {
-    background-color: #0b0a08;
+    background-color: #0a0608;
     color: #f5efe2;
     overflow-x: clip;
   }
@@ -73,16 +73,16 @@
 
 .text-outline-accent {
   color: transparent;
-  -webkit-text-stroke: 1px rgba(230, 199, 156, 0.85);
+  -webkit-text-stroke: 1px rgba(255, 92, 97, 0.82);
 }
 
 @media (min-width: 1024px) {
   .text-outline-accent {
-    -webkit-text-stroke: 1.75px rgba(230, 199, 156, 0.85);
+    -webkit-text-stroke: 1.75px rgba(255, 92, 97, 0.82);
   }
 }
 
-/* Luminous brushed-champagne shimmer for hero 404 display numerals */
+/* Luminous Haunted bone-ivory & recording-crimson shimmer for hero 404 numerals */
 @keyframes meridian-shimmer {
   0% {
     background-position: 0% 50%;
@@ -97,18 +97,77 @@
 
 .text-luxury-shimmer {
   background: linear-gradient(
-    110deg,
-    #e6c79c 0%,
-    #faf5ec 28%,
-    #e58d63 52%,
-    #faf5ec 76%,
-    #e6c79c 100%
+    100deg,
+    #faf5ec 0%,
+    #ff5c61 32%,
+    #e6c79c 56%,
+    #faf5ec 80%,
+    #ff5c61 100%
   );
   background-size: 240% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: meridian-shimmer 7s ease-in-out infinite;
+  animation: meridian-shimmer 7.5s ease-in-out infinite;
+}
+
+/* World: Haunted subtle atmospheric mist drift, CRT scanlines & vacuum-tube flicker */
+@keyframes haunted-mist-drift-a {
+  0%, 100% {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(2.5%, 1.5%, 0) scale(1.06);
+    opacity: 0.96;
+  }
+}
+
+@keyframes haunted-mist-drift-b {
+  0%, 100% {
+    transform: translate3d(2%, 1%, 0) scale(1.03);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(-2.5%, -1.5%, 0) scale(0.98);
+    opacity: 0.92;
+  }
+}
+
+@keyframes haunted-filament-flicker {
+  0%, 91%, 94%, 97%, 100% {
+    opacity: 1;
+  }
+  92.5% {
+    opacity: 0.78;
+  }
+  95.5% {
+    opacity: 0.88;
+  }
+}
+
+.haunted-mist-a {
+  animation: haunted-mist-drift-a 19s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.haunted-mist-b {
+  animation: haunted-mist-drift-b 24s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.haunted-flicker {
+  animation: haunted-filament-flicker 9s ease-in-out infinite;
+}
+
+.haunted-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(250, 245, 236, 0.025) 0px,
+    rgba(250, 245, 236, 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
 }
 
 .marquee-fade-mask {

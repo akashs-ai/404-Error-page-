@@ -143,18 +143,18 @@ export const LobbyUrlFinderCard: React.FC<LobbyUrlFinderCardProps> = ({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.1 }}
       transition={{ duration: 0.78, ease: LUXURY_EASE }}
-      className="relative overflow-hidden rounded-2xl border border-[#f5efe2]/18 bg-[#060706]/84 backdrop-blur-xl p-6 sm:p-9 shadow-[0_28px_72px_rgba(0,0,0,0.68)] ring-1 ring-inset ring-white/[0.06] space-y-6"
+      className="relative overflow-hidden rounded-2xl border border-[#ff5c61]/22 bg-[#12090c]/84 backdrop-blur-xl p-6 sm:p-9 shadow-[0_28px_72px_rgba(0,0,0,0.72)] ring-1 ring-inset ring-white/[0.05] space-y-6"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e6c79c]/50 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff5c61]/65 to-transparent"
       />
 
       {/* Top Editorial Header + Keyboard Hint */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-2 max-w-2xl">
-          <p className="font-mono text-xs text-[#b8cca9] tracking-[0.06em]">
-            Address Finder &amp; Live 404 Switchboard · World: Haunted
+          <p className="font-mono text-xs text-[#ff5c61] tracking-[0.06em]">
+            Address Finder &amp; Dead-Letter Switchboard · World: Haunted
           </p>
           <h2
             id="url-finder-heading"
@@ -246,7 +246,7 @@ export const LobbyUrlFinderCard: React.FC<LobbyUrlFinderCardProps> = ({
           className="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-xs tabular-nums"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <span className={displayStatus === 200 ? 'text-[#b8cca9]' : 'text-[#f0966b]'}>
+            <span className={displayStatus === 200 ? 'text-[#9dff7a]' : 'text-[#ff5c61]'}>
               {displayStatus === 200
                 ? `HTTP 200 OK · Working route (${normalizedPath})`
                 : `HTTP 404 Not Found · Haunted channel ${signalPreview.targetFreq.toFixed(2)} MHz`}
@@ -279,7 +279,7 @@ export const LobbyUrlFinderCard: React.FC<LobbyUrlFinderCardProps> = ({
       <div className="pt-5 border-t border-[#f5efe2]/12 grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Hackathon 404 Quick-Test Presets */}
         <div className="lg:col-span-6 space-y-2.5">
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#f0966b]">
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#ff5c61]">
             <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>One-Click Haunted 404 Tests</span>
           </div>
@@ -288,7 +288,11 @@ export const LobbyUrlFinderCard: React.FC<LobbyUrlFinderCardProps> = ({
               <a
                 key={sample.path}
                 href={sample.path}
-                className="group flex items-center justify-between gap-2 rounded-xl border border-[#f5efe2]/12 bg-[#0b0d0b]/85 px-3.5 py-2.5 hover:border-[#f0966b]/60 transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onTrigger404(sample.path);
+                }}
+                className="group flex items-center justify-between gap-2 rounded-xl border border-[#f5efe2]/12 bg-[#0a0507]/85 px-3.5 py-2.5 hover:border-[#ff5c61]/65 transition-colors"
               >
                 <div className="min-w-0">
                   <p className="font-mono text-xs font-semibold text-[#fbf7ee] truncate">
@@ -297,7 +301,7 @@ export const LobbyUrlFinderCard: React.FC<LobbyUrlFinderCardProps> = ({
                   <p className="font-manrope text-xs text-[#a89f8f] truncate">{sample.label}</p>
                 </div>
                 <ArrowUpRight
-                  className="w-3.5 h-3.5 text-[#a89f8f] group-hover:text-[#f0966b] shrink-0 transition-colors"
+                  className="w-3.5 h-3.5 text-[#a89f8f] group-hover:text-[#ff5c61] shrink-0 transition-colors"
                   aria-hidden="true"
                 />
               </a>
@@ -307,7 +311,7 @@ export const LobbyUrlFinderCard: React.FC<LobbyUrlFinderCardProps> = ({
 
         {/* Right: Live Searchable Working Pages */}
         <div className="lg:col-span-6 space-y-2.5">
-          <div className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#b8cca9]">
+          <div className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#9dff7a]">
             <span className="inline-flex items-center gap-2">
               <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Working Station Pages (HTTP 200)</span>
@@ -324,7 +328,7 @@ export const LobbyUrlFinderCard: React.FC<LobbyUrlFinderCardProps> = ({
                     e.preventDefault();
                     onNavigate(route.path);
                   }}
-                  className="group flex items-center justify-between gap-2 rounded-xl border border-[#f5efe2]/12 bg-[#0b0d0b]/85 px-3.5 py-2.5 hover:border-[#b8cca9]/60 transition-colors"
+                  className="group flex items-center justify-between gap-2 rounded-xl border border-[#f5efe2]/12 bg-[#0a0507]/85 px-3.5 py-2.5 hover:border-[#9dff7a]/55 transition-colors"
                 >
                   <div className="min-w-0">
                     <p className="font-mono text-xs font-semibold text-[#e6c79c] truncate">
@@ -333,7 +337,7 @@ export const LobbyUrlFinderCard: React.FC<LobbyUrlFinderCardProps> = ({
                     <p className="font-manrope text-xs text-[#d6cdbe] truncate">{route.title}</p>
                   </div>
                   <ArrowUpRight
-                    className="w-3.5 h-3.5 text-[#a89f8f] group-hover:text-[#b8cca9] shrink-0 transition-colors"
+                    className="w-3.5 h-3.5 text-[#a89f8f] group-hover:text-[#9dff7a] shrink-0 transition-colors"
                     aria-hidden="true"
                   />
                 </a>

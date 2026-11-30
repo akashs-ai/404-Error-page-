@@ -2,8 +2,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import { ArrowUpRight, Radio, Search, ShieldCheck, Terminal } from 'lucide-react';
 import archiveTapeImg from '../assets/images/archive_tape_reel_1795954749714.jpg';
-import { KNOWN_ROUTES } from '../lib/signalEngine';
+import { buildSignalProfile, KNOWN_ROUTES } from '../lib/signalEngine';
 import { FernhollowValleyLobby } from './FernhollowValleyLobby';
+import { HauntedAtmosphereLayer } from './HauntedAtmosphereLayer';
+import {
+  HauntedEntryReveal,
+  HauntedExitCurtain,
+  HauntedTransitionState,
+  writeTransitionHandoff,
+} from './HauntedTransitionCurtain';
 import { LobbyUrlFinderCard } from './LobbyUrlFinderCard';
 import { SurfaceHeader } from './SurfaceHeader';
 
@@ -54,6 +61,7 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
   const [reduceMotion, setReduceMotion] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [lobbyIntroReady, setLobbyIntroReady] = useState(false);
+  const [exitTransition, setExitTransition] = useState<HauntedTransitionState | null>(null);
   const handleLobbyIntroRevealed = useCallback(() => setLobbyIntroReady(true), []);
 
   const isLobby = currentPath === '/';
@@ -86,15 +94,39 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
       .catch(() => undefined);
   }, [currentPath]);
 
-  const triggerReal404Navigation = (targetPath: string) => {
-    const clean = targetPath.trim() || '/this-does-not-exist';
-    const normalized = clean.startsWith('/') ? clean : `/${clean}`;
-    window.location.href = normalized;
-  };
+  const triggerReal404Navigation = useCallback(
+    (targetPath: string) => {
+      const clean = targetPath.trim() || '/this-does-not-exist';
+      const normalized = clean.startsWith('/') ? clean : `/${clean}`;
+      const profile = buildSignalProfile(normalized);
+      const handoff: HauntedTransitionState = {
+        mode: 'to-404',
+        targetPath: normalized,
+        frequencyLabel: `${profile.targetFreq.toFixed(2)} MHz`,
+        trunkCode: profile.trunkCode,
+      };
+      writeTransitionHandoff(handoff);
+
+      if (reduceMotion) {
+        window.location.href = normalized;
+        return;
+      }
+
+      setExitTransition(handoff);
+      window.setTimeout(() => {
+        window.location.href = normalized;
+      }, 520);
+    },
+    [reduceMotion]
+  );
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#0b0a08] text-[#f5efe2] flex flex-col">
+      <div className="relative min-h-screen bg-[#0a0608] text-[#f5efe2] flex flex-col">
+        <HauntedAtmosphereLayer variant="surface" reduceMotion={reduceMotion} />
+        <HauntedEntryReveal mode="surface" reduceMotion={reduceMotion} />
+        <HauntedExitCurtain transition={exitTransition} reduceMotion={reduceMotion} />
+
         <a
           href={isLobby ? '#bench-tester' : '#surface-main'}
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-[#f5efe2] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#151510] focus:shadow-lg"
@@ -110,10 +142,10 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
           scrolled={isScrolled}
           className={`backdrop-blur-md border-b transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             isScrolled
-              ? 'bg-[#0b0a08]/78 border-[#f5efe2]/15 shadow-[0_12px_36px_rgba(0,0,0,0.42)]'
+              ? 'bg-[#0e070a]/82 border-[#ff5c61]/20 shadow-[0_12px_36px_rgba(0,0,0,0.52)]'
               : isLobby
                 ? 'bg-transparent border-transparent shadow-none'
-                : 'bg-[#0b0a08]/55 border-transparent shadow-none'
+                : 'bg-[#0e070a]/62 border-transparent shadow-none'
           }`}
         />
 
@@ -181,7 +213,7 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.12 }}
                 transition={{ duration: 0.8, ease: 'easeOut' }}
-                className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl border border-[#f5efe2]/15 bg-[#060706]/78 backdrop-blur-xl shadow-[0_22px_56px_rgba(0,0,0,0.6)] ring-1 ring-inset ring-white/[0.05] divide-y sm:divide-y-0 lg:divide-x divide-[#f5efe2]/12 overflow-hidden"
+                className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl border border-[#f5efe2]/14 bg-[#12090c]/80 backdrop-blur-xl shadow-[0_22px_56px_rgba(0,0,0,0.65)] ring-1 ring-inset ring-white/[0.05] divide-y sm:divide-y-0 lg:divide-x divide-[#f5efe2]/10 overflow-hidden"
               >
                 <motion.div
                   custom={0}
@@ -189,7 +221,7 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                   initial="hidden"
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.12 }}
-                  className="p-6 sm:p-7 hover:bg-[#f5efe2]/[0.03] transition-colors duration-300"
+                  className="p-6 sm:p-7 hover:bg-[#ff5c61]/[0.04] transition-colors duration-300"
                 >
                   <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b4ab9a]">
                     Missing Routes Logged
@@ -204,7 +236,7 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                   initial="hidden"
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.12 }}
-                  className="p-6 sm:p-7 hover:bg-[#f5efe2]/[0.03] transition-colors duration-300"
+                  className="p-6 sm:p-7 hover:bg-[#ff5c61]/[0.04] transition-colors duration-300"
                 >
                   <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b4ab9a]">
                     Guestbook Notes
@@ -219,12 +251,12 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                   initial="hidden"
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.12 }}
-                  className="p-6 sm:p-7 hover:bg-[#f5efe2]/[0.03] transition-colors duration-300"
+                  className="p-6 sm:p-7 hover:bg-[#ff5c61]/[0.04] transition-colors duration-300"
                 >
                   <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b4ab9a]">
                     Missing Document Status
                   </p>
-                  <p className="mt-2.5 font-valley text-4xl sm:text-[42px] font-normal tabular-nums text-[#f0966b] tracking-[-0.01em] leading-none">
+                  <p className="mt-2.5 font-valley text-4xl sm:text-[42px] font-normal tabular-nums text-[#ff5c61] tracking-[-0.01em] leading-none">
                     HTTP 404
                   </p>
                 </motion.div>
@@ -234,12 +266,12 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                   initial="hidden"
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.12 }}
-                  className="p-6 sm:p-7 hover:bg-[#f5efe2]/[0.03] transition-colors duration-300"
+                  className="p-6 sm:p-7 hover:bg-[#ff5c61]/[0.04] transition-colors duration-300"
                 >
                   <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b4ab9a]">
                     Supported Languages
                   </p>
-                  <p className="mt-2.5 font-valley text-4xl sm:text-[42px] font-normal tabular-nums text-[#e6c79c] tracking-[-0.01em] leading-none">
+                  <p className="mt-2.5 font-valley text-4xl sm:text-[42px] font-normal tabular-nums text-[#9dff7a] tracking-[-0.01em] leading-none">
                     EN · HI · JA
                   </p>
                 </motion.div>
@@ -260,14 +292,11 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.12 }}
                   whileHover={{ y: -5, transition: { duration: 0.28, ease: LUXURY_EASE } }}
-                  className="group rounded-2xl border border-[#f5efe2]/15 bg-[#060706]/78 backdrop-blur-xl p-7 space-y-3 shadow-[0_20px_52px_rgba(0,0,0,0.58)] ring-1 ring-inset ring-white/[0.05] hover:border-[#e6c79c]/45 transition-colors duration-300"
+                  className="group rounded-2xl border border-[#f5efe2]/14 bg-[#12090c]/82 backdrop-blur-xl p-7 space-y-3 shadow-[0_20px_52px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-white/[0.05] hover:border-[#ff5c61]/45 transition-colors duration-300"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b8cca9]">
-                      01 · True HTTP 404 Gate
-                    </p>
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#b8cca9]/70 group-hover:bg-[#e6c79c] transition-colors" />
-                  </div>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#ff5c61]">
+                    01 · True HTTP 404 Gate
+                  </p>
                   <h3 className="font-valley text-[28px] font-normal text-[#fbf7ee] tracking-[-0.012em] leading-[1.12]">
                     Never masked as 200 OK
                   </h3>
@@ -284,14 +313,11 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.12 }}
                   whileHover={{ y: -5, transition: { duration: 0.28, ease: LUXURY_EASE } }}
-                  className="group rounded-2xl border border-[#f5efe2]/15 bg-[#060706]/78 backdrop-blur-xl p-7 space-y-3 shadow-[0_20px_52px_rgba(0,0,0,0.58)] ring-1 ring-inset ring-white/[0.05] hover:border-[#e6c79c]/45 transition-colors duration-300"
+                  className="group rounded-2xl border border-[#f5efe2]/14 bg-[#12090c]/82 backdrop-blur-xl p-7 space-y-3 shadow-[0_20px_52px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-white/[0.05] hover:border-[#9dff7a]/45 transition-colors duration-300"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b8cca9]">
-                      02 · Helpful Wayfinding
-                    </p>
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#b8cca9]/70 group-hover:bg-[#e6c79c] transition-colors" />
-                  </div>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9dff7a]">
+                    02 · Helpful Wayfinding
+                  </p>
                   <h3 className="font-valley text-[28px] font-normal text-[#fbf7ee] tracking-[-0.012em] leading-[1.12]">
                     Typo recovery &amp; zero-history escape
                   </h3>
@@ -299,7 +325,11 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                     Levenshtein path matching guesses intended destinations (try{' '}
                     <a
                       href="/abotu"
-                      className="font-mono text-[#fbf7ee] underline decoration-[#e6c79c]/60 hover:decoration-[#fbf7ee] underline-offset-4"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        triggerReal404Navigation('/abotu');
+                      }}
+                      className="font-mono text-[#fbf7ee] underline decoration-[#ff5c61]/65 hover:decoration-[#fbf7ee] underline-offset-4"
                     >
                       /abotu
                     </a>
@@ -314,20 +344,17 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.12 }}
                   whileHover={{ y: -5, transition: { duration: 0.28, ease: LUXURY_EASE } }}
-                  className="group rounded-2xl border border-[#f5efe2]/15 bg-[#060706]/78 backdrop-blur-xl p-7 space-y-3 shadow-[0_20px_52px_rgba(0,0,0,0.58)] ring-1 ring-inset ring-white/[0.05] hover:border-[#e6c79c]/45 transition-colors duration-300"
+                  className="group rounded-2xl border border-[#f5efe2]/14 bg-[#12090c]/82 backdrop-blur-xl p-7 space-y-3 shadow-[0_20px_52px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-white/[0.05] hover:border-[#e6c79c]/45 transition-colors duration-300"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b8cca9]">
-                      03 · Multi-Visit Secret
-                    </p>
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#b8cca9]/70 group-hover:bg-[#e6c79c] transition-colors" />
-                  </div>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#e6c79c]">
+                    03 · Haunted Multi-Visit Secret
+                  </p>
                   <h3 className="font-valley text-[28px] font-normal text-[#fbf7ee] tracking-[-0.012em] leading-[1.12]">
                     Vault Channel 40.40 MHz
                   </h3>
                   <p className="font-manrope text-[14.5px] text-[#dcd3c4] leading-relaxed">
-                    The operator remembers prior detours, unlocks a downloadable SVG receipt on your
-                    3rd lost visit or Morse tap, and saves traveler notes in the logbook.
+                    The night operator remembers prior detours, illuminates spectral whispers under
+                    Ghost Lantern Mode, and unseals a downloadable SVG receipt on your 3rd crossing.
                   </p>
                 </motion.article>
               </motion.section>
@@ -339,7 +366,7 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
           <main
             id="surface-main"
             key={currentPath}
-            className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-14"
+            className="relative z-10 flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-14"
           >
             {currentPath === '/archive' && (
               <motion.section
@@ -358,14 +385,16 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                     viewport={{ once: true, amount: 0.12 }}
                     className="space-y-2"
                   >
-                    <p className="font-mono text-xs text-[#d9b892]">Relay Archive · HTTP 200</p>
+                    <p className="font-mono text-xs text-[#ff5c61] tracking-[0.06em]">
+                      Relay Archive · HTTP 200 · World: Haunted
+                    </p>
                     <h1 className="font-valley text-4xl sm:text-5xl font-normal text-[#f5efe2] tracking-[-0.01em]">
                       Magnetic Tape Logs &amp; 404 Verification
                     </h1>
-                    <p className="font-manrope text-sm sm:text-base text-[#cbbda8] leading-relaxed">
-                      Every missing URL is hashed deterministically to a trunk code and resonant
-                      frequency between 38.20 and 47.80 MHz. Verify the server status directly in
-                      your terminal or browser DevTools.
+                    <p className="font-manrope text-sm sm:text-base text-[#d2c5b2] leading-relaxed">
+                      Every missing URL is hashed deterministically to a haunted 1974 trunk code
+                      and resonant frequency between 38.20 and 47.80 MHz. Verify the true server
+                      status directly in your terminal or browser DevTools.
                     </p>
                   </motion.div>
 
@@ -375,13 +404,17 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
                     initial="hidden"
                     whileInView="visible"
                     viewport={{ once: true, amount: 0.12 }}
-                    className="rounded-xl border border-[#2c251d] bg-[#15120e] p-5 space-y-3"
+                    className="relative overflow-hidden rounded-2xl border border-[#f5efe2]/14 bg-[#12090c]/82 backdrop-blur-xl p-6 space-y-3 shadow-[0_20px_52px_rgba(0,0,0,0.62)]"
                   >
-                    <div className="flex items-center gap-2 font-mono text-xs text-[#d9b892]">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff5c61]/55 to-transparent"
+                    />
+                    <div className="flex items-center gap-2 font-mono text-xs text-[#9dff7a]">
                       <Terminal className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Terminal HTTP 404 Verification</span>
                     </div>
-                    <pre className="overflow-x-auto rounded-lg bg-[#0b0a08] border border-[#f5efe2]/10 p-4 font-mono text-xs text-[#f5efe2] leading-relaxed">
+                    <pre className="overflow-x-auto rounded-xl bg-[#0a0507] border border-[#f5efe2]/10 p-4 font-mono text-xs text-[#f5efe2] leading-relaxed">
 {`curl -I http://localhost:3000/this-does-not-exist
 # HTTP/1.1 404 Not Found
 
@@ -400,7 +433,7 @@ curl -I http://localhost:3000/
                   initial="hidden"
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.12 }}
-                  className="lg:col-span-5 rounded-xl border border-[#2c251d] bg-[#15120e] overflow-hidden"
+                  className="lg:col-span-5 rounded-2xl border border-[#f5efe2]/14 bg-[#12090c]/82 backdrop-blur-xl overflow-hidden shadow-[0_20px_52px_rgba(0,0,0,0.62)]"
                 >
                   {!archiveImgError ? (
                     <img
@@ -411,15 +444,15 @@ curl -I http://localhost:3000/
                       className="w-full aspect-[4/3] object-cover"
                     />
                   ) : (
-                    <div className="aspect-[4/3] flex items-center justify-center bg-[#15120e] p-6">
-                      <Radio className="w-8 h-8 text-[#c47a52]" aria-hidden="true" />
+                    <div className="aspect-[4/3] flex items-center justify-center bg-[#12090c] p-6">
+                      <Radio className="w-8 h-8 text-[#ff5c61]" aria-hidden="true" />
                     </div>
                   )}
-                  <div className="p-5 space-y-2 border-t border-[#2c251d]">
-                    <p className="font-mono text-xs text-[#c47a52]">REEL 10/72 · MASTER LOOP</p>
-                    <p className="font-manrope text-sm text-[#cbbda8]">
-                      Offline service worker active at <code className="font-mono">/sw.js</code> so
-                      the 404 switchboard remains reachable when network connectivity drops.
+                  <div className="p-5 space-y-2 border-t border-[#f5efe2]/10">
+                    <p className="font-mono text-xs text-[#ff5c61]">REEL 10/72 · MASTER LOOP</p>
+                    <p className="font-manrope text-sm text-[#d2c5b2]">
+                      Offline service worker active at <code className="font-mono text-[#9dff7a]">/sw.js</code> so
+                      the haunted 404 switchboard and all four arcade games stay reachable offline.
                     </p>
                   </div>
                 </motion.div>
@@ -436,9 +469,11 @@ curl -I http://localhost:3000/
               >
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="space-y-2">
-                    <p className="font-mono text-xs text-[#d9b892]">Station Directory · HTTP 200</p>
+                    <p className="font-mono text-xs text-[#9dff7a] tracking-[0.06em]">
+                      Station Directory · HTTP 200 · World: Haunted
+                    </p>
                     <h1 className="font-valley text-4xl sm:text-5xl font-normal text-[#f5efe2] tracking-[-0.01em]">
-                      Live Cable Map &amp; Test Frequencies
+                      Live Cable Map &amp; Haunted Test Frequencies
                     </h1>
                   </div>
                   <div className="relative w-full sm:w-72">
@@ -451,7 +486,7 @@ curl -I http://localhost:3000/
                       value={directoryQuery}
                       onChange={(e) => setDirectoryQuery(e.target.value)}
                       placeholder="Filter working routes..."
-                      className="w-full rounded-lg border border-[#2c251d] bg-[#15120e] pl-9 pr-3 py-2 text-sm text-[#f5efe2] placeholder:text-[#7e7060]"
+                      className="w-full rounded-xl border border-[#f5efe2]/16 bg-[#12090c]/88 pl-9 pr-3 py-2.5 text-sm text-[#f5efe2] placeholder:text-[#7e7060] focus:border-[#e6c79c]/70 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -477,10 +512,10 @@ curl -I http://localhost:3000/
                         e.preventDefault();
                         onNavigate(route.path);
                       }}
-                      className="rounded-2xl border border-[#2c251d] bg-[#15120e]/90 p-5 shadow-[0_14px_34px_rgba(0,0,0,0.42)] hover:border-[#e6c79c]/55 transition-colors duration-300 flex items-start justify-between gap-4"
+                      className="rounded-2xl border border-[#f5efe2]/14 bg-[#12090c]/82 backdrop-blur-xl p-5 shadow-[0_14px_34px_rgba(0,0,0,0.52)] hover:border-[#9dff7a]/55 transition-colors duration-300 flex items-start justify-between gap-4"
                     >
                       <div className="space-y-1">
-                        <p className="font-mono text-xs uppercase tracking-[0.12em] font-semibold text-[#e6c79c]">
+                        <p className="font-mono text-xs uppercase tracking-[0.12em] font-semibold text-[#9dff7a]">
                           {route.path} · 200 OK
                         </p>
                         <h2 className="font-valley text-2xl font-normal text-[#fbf7ee]">
@@ -495,10 +530,14 @@ curl -I http://localhost:3000/
 
                 <motion.div
                   {...SECTION_REVEAL}
-                  className="rounded-xl border border-[#2c251d] bg-[#15120e] p-6 space-y-3"
+                  className="relative overflow-hidden rounded-2xl border border-[#ff5c61]/22 bg-[#12090c]/84 backdrop-blur-xl p-6 space-y-4 shadow-[0_20px_52px_rgba(0,0,0,0.62)]"
                 >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff5c61]/55 to-transparent"
+                  />
                   <h2 className="font-valley text-2xl font-normal text-[#f5efe2]">
-                    Direct 404 Route Tests (Full Page Navigation)
+                    Direct 404 Route Tests (Haunted Carrier-Drop Navigation)
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {SAMPLE_BROKEN_ROUTES.map((item, idx) => (
@@ -511,9 +550,13 @@ curl -I http://localhost:3000/
                         viewport={{ once: true, amount: 0.12 }}
                         whileHover={{ y: -2, transition: { duration: 0.22, ease: LUXURY_EASE } }}
                         href={item.path}
-                        className="rounded-xl border border-[#2c251d] bg-[#0b0a08] p-3.5 hover:border-[#f0966b]/65 transition-colors duration-300 space-y-1"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          triggerReal404Navigation(item.path);
+                        }}
+                        className="rounded-xl border border-[#f5efe2]/12 bg-[#0a0507]/88 p-3.5 hover:border-[#ff5c61]/65 transition-colors duration-300 space-y-1"
                       >
-                        <p className="font-mono text-xs text-[#f0966b]">{item.path}</p>
+                        <p className="font-mono text-xs text-[#ff5c61]">{item.path}</p>
                         <p className="font-manrope text-xs text-[#d2c5b2]">{item.note}</p>
                       </motion.a>
                     ))}
@@ -538,13 +581,15 @@ curl -I http://localhost:3000/
                   viewport={{ once: true, amount: 0.12 }}
                   className="space-y-3"
                 >
-                  <p className="font-mono text-xs text-[#d9b892]">Credits &amp; Disclosure · HTTP 200</p>
+                  <p className="font-mono text-xs text-[#ff5c61] tracking-[0.06em]">
+                    Credits &amp; Disclosure · HTTP 200 · World: Haunted
+                  </p>
                   <h1 className="font-valley text-4xl sm:text-5xl font-normal text-[#f5efe2] tracking-[-0.01em]">
                     About Meridian 404
                   </h1>
-                  <p className="font-manrope text-base text-[#cbbda8] leading-relaxed">
-                    Built for the haX.baby 404 Hackathon under World 04-A: Haunted (The Last
-                    Transmission). Missing routes are routed through a 1974 sub-Atlantic cable
+                  <p className="font-manrope text-base text-[#d2c5b2] leading-relaxed">
+                    Built for the haX.baby 404 Hackathon under World: Haunted (The Last
+                    Transmission). Missing routes descend through a 1974 sub-Atlantic cable
                     repeater switchboard, while the surface lobby greets visitors in a quiet
                     interactive night flower valley.
                   </p>
@@ -556,9 +601,13 @@ curl -I http://localhost:3000/
                   initial="hidden"
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.12 }}
-                  className="rounded-xl border border-[#2c251d] bg-[#15120e] p-6 space-y-4"
+                  className="relative overflow-hidden rounded-2xl border border-[#f5efe2]/14 bg-[#12090c]/82 backdrop-blur-xl p-6 space-y-4 shadow-[0_20px_52px_rgba(0,0,0,0.62)]"
                 >
-                  <div className="flex items-center gap-2 font-mono text-xs text-[#d9b892]">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff5c61]/55 to-transparent"
+                  />
+                  <div className="flex items-center gap-2 font-mono text-xs text-[#9dff7a]">
                     <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Open-Source Stack &amp; AI Disclosure (Gate 04)</span>
                   </div>

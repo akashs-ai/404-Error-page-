@@ -30,6 +30,13 @@ import {
   VisitHistory,
 } from '../lib/signalEngine';
 import { DifferenceCursor } from './DifferenceCursor';
+import { HauntedAtmosphereLayer } from './HauntedAtmosphereLayer';
+import {
+  HauntedEntryReveal,
+  HauntedExitCurtain,
+  HauntedTransitionState,
+  writeTransitionHandoff,
+} from './HauntedTransitionCurtain';
 import { OfflineArcadeDeck } from './OfflineArcadeDeck';
 import { OscilloscopeCanvas } from './OscilloscopeCanvas';
 import { ParticleField3D } from './ParticleField3D';
@@ -71,7 +78,7 @@ const OUTBOX_STORAGE_KEY = 'meridian404_guestbook_outbox_v1';
 const LUXURY_EASE = [0.16, 1, 0.3, 1] as const;
 
 const CARD_SURFACE =
-  'relative overflow-hidden rounded-2xl border border-[#faf5ec]/12 bg-[#111014]/78 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.58)] ring-1 ring-inset ring-white/[0.05] transition-colors duration-300 hover:border-[#e6c79c]/26';
+  'relative overflow-hidden rounded-2xl border border-[#faf5ec]/12 bg-[#12090c]/82 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.68)] ring-1 ring-inset ring-white/[0.04] transition-colors duration-300 hover:border-[#ff5c61]/30';
 
 const SECTION_REVEAL = {
   initial: { opacity: 0, y: 36 },
@@ -111,6 +118,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
   const [sweepActive, setSweepActive] = useState(false);
   const [lanternOn, setLanternOn] = useState(false);
   const [copiedCard, setCopiedCard] = useState(false);
+  const [exitTransition, setExitTransition] = useState<HauntedTransitionState | null>(null);
 
   // Guestbook & live server phantom traces state
   const [entries, setEntries] = useState<GuestbookEntry[]>([]);
@@ -454,11 +462,36 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
     [echoedIds, isOnline]
   );
 
+  const triggerSurfaceReturn = useCallback(
+    (targetPath = '/', e?: React.MouseEvent<HTMLAnchorElement>) => {
+      if (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+          return;
+        }
+        e.preventDefault();
+      }
+      const next: HauntedTransitionState = {
+        mode: 'to-surface',
+        targetPath,
+      };
+      writeTransitionHandoff(next);
+      if (reduceMotion) {
+        window.location.href = targetPath;
+        return;
+      }
+      setExitTransition(next);
+      window.setTimeout(() => {
+        window.location.href = targetPath;
+      }, 440);
+    },
+    [reduceMotion]
+  );
+
   const handleGoBack = () => {
     if (window.history.length > 1 && document.referrer.startsWith(window.location.origin)) {
       window.history.back();
     } else {
-      window.location.href = '/';
+      triggerSurfaceReturn('/');
     }
   };
 
@@ -546,18 +579,20 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
-      <div className="relative min-h-screen bg-[#09090c] text-[#faf5ec] font-manrope flex flex-col">
+      <div className="relative min-h-screen bg-[#0a0507] text-[#faf5ec] font-manrope flex flex-col">
         <a
           href="#main-404-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-[#faf5ec] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#0c0b0e] focus:shadow-lg"
         >
           Skip to main content
         </a>
-        {/* Subtle Warm Atmospheric Radial Halos behind the 3D Sculpture */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_55%_42%_at_50%_18%,rgba(230,199,156,0.065)_0%,rgba(9,9,12,0)_72%),radial-gradient(ellipse_48%_40%_at_82%_84%,rgba(229,141,99,0.05)_0%,rgba(9,9,12,0)_70%)]"
-        />
+
+        {/* World: Haunted Blackout Cabinet Atmosphere (Mist, Scanlines & Vignette) */}
+        <HauntedAtmosphereLayer variant="error" reduceMotion={reduceMotion} />
+
+        {/* Paired Arrival & Return Haunted Carrier Transition Curtains */}
+        <HauntedEntryReveal mode="404" reduceMotion={reduceMotion} />
+        <HauntedExitCurtain transition={exitTransition} reduceMotion={reduceMotion} />
 
         {/* Optional Ghost Lantern Atmospheric Beam (World: Haunted) */}
         {lanternOn && !reduceMotion && (
@@ -567,7 +602,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
             className="pointer-events-none fixed inset-0 z-[25] transition-opacity duration-300"
             style={{
               background:
-                'radial-gradient(360px circle at 50% 40%, rgba(230, 199, 156, 0.14) 0%, rgba(229, 141, 99, 0.05) 38%, rgba(9, 9, 12, 0.34) 76%, rgba(5, 5, 7, 0.54) 100%)',
+                'radial-gradient(360px circle at 50% 40%, rgba(255, 92, 97, 0.14) 0%, rgba(230, 199, 156, 0.06) 38%, rgba(10, 5, 7, 0.36) 76%, rgba(5, 3, 4, 0.6) 100%)',
             }}
           />
         )}
@@ -585,19 +620,20 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
         {/* 16px Difference-Blend Cursor Dot (Desktop fine pointer) */}
         <DifferenceCursor enabled={!reduceMotion} />
 
-        {/* Frosted Luxury Sticky Top Escape & Utility Bar */}
+        {/* Frosted Haunted Blackout Sticky Top Escape & Utility Bar */}
         <header
           className={`sticky top-0 z-30 backdrop-blur-md border-b transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             isScrolled
-              ? 'bg-[#09090c]/82 border-[#faf5ec]/14 shadow-[0_12px_36px_rgba(0,0,0,0.48)]'
-              : 'bg-[#09090c]/48 border-transparent shadow-none'
+              ? 'bg-[#0a0507]/86 border-[#ff5c61]/22 shadow-[0_12px_36px_rgba(0,0,0,0.62)]'
+              : 'bg-[#0a0507]/56 border-transparent shadow-none'
           }`}
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <Radio className="w-4 h-4 text-[#e58d63] shrink-0" aria-hidden="true" />
+              <Radio className="w-4 h-4 text-[#ff5c61] shrink-0" aria-hidden="true" />
               <a
                 href="/"
+                onClick={(e) => triggerSurfaceReturn('/', e)}
                 data-cursor="220"
                 className="font-manrope text-base sm:text-lg font-medium tracking-[-0.02em] text-[#faf5ec] hover:opacity-80 transition-opacity whitespace-nowrap"
               >
@@ -606,7 +642,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
               <span aria-hidden="true" className="text-[#faf5ec]/20 hidden sm:inline">
                 ·
               </span>
-              <span className="font-mono text-xs text-[#e6c79c] whitespace-nowrap hidden sm:inline tabular-nums">
+              <span className="font-mono text-xs text-[#ff5c61] whitespace-nowrap hidden sm:inline tabular-nums">
                 {t.statusTag}
               </span>
             </div>
@@ -615,7 +651,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
               <div
                 role="group"
                 aria-label="Language selection"
-                className="flex items-center rounded-lg border border-[#faf5ec]/12 bg-[#111014]/80 p-0.5"
+                className="flex items-center rounded-lg border border-[#faf5ec]/12 bg-[#12090c]/82 p-0.5"
               >
                 {(['en', 'hi', 'ja'] as LangCode[]).map((code) => (
                   <button
@@ -645,12 +681,12 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                 aria-pressed={audioOn}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                   audioOn
-                    ? 'border-[#e6c79c]/50 bg-[#1e1a15]/90 text-[#faf5ec]'
-                    : 'border-[#faf5ec]/12 bg-[#111014]/80 text-[#c8bfb0] hover:border-[#faf5ec]/25 hover:text-[#faf5ec]'
+                    ? 'border-[#9dff7a]/55 bg-[#121d12]/90 text-[#faf5ec]'
+                    : 'border-[#faf5ec]/12 bg-[#12090c]/82 text-[#c8bfb0] hover:border-[#faf5ec]/25 hover:text-[#faf5ec]'
                 }`}
               >
                 {audioOn ? (
-                  <Volume2 className="w-3.5 h-3.5 shrink-0 text-[#e6c79c]" aria-hidden="true" />
+                  <Volume2 className="w-3.5 h-3.5 shrink-0 text-[#9dff7a]" aria-hidden="true" />
                 ) : (
                   <VolumeX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 )}
@@ -668,12 +704,12 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                 title="Toggle Ghost Lantern to illuminate hidden spectral operator notes (Shortcut: L)"
                 className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                   lanternOn
-                    ? 'border-[#e58d63]/65 bg-[#221611]/90 text-[#faf5ec]'
-                    : 'border-[#faf5ec]/12 bg-[#111014]/80 text-[#c8bfb0] hover:border-[#faf5ec]/25 hover:text-[#faf5ec]'
+                    ? 'border-[#ff5c61]/65 bg-[#241015]/90 text-[#faf5ec]'
+                    : 'border-[#faf5ec]/12 bg-[#12090c]/82 text-[#c8bfb0] hover:border-[#faf5ec]/25 hover:text-[#faf5ec]'
                 }`}
               >
                 <Flame
-                  className={`w-3.5 h-3.5 shrink-0 ${lanternOn ? 'text-[#e58d63]' : ''}`}
+                  className={`w-3.5 h-3.5 shrink-0 ${lanternOn ? 'text-[#ff5c61]' : ''}`}
                   aria-hidden="true"
                 />
                 <span>{lanternOn ? 'Lantern On' : 'Lantern'}</span>
@@ -686,8 +722,8 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                 aria-pressed={reduceMotion}
                 className={`px-3 py-2 text-xs font-medium rounded-lg border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                   reduceMotion
-                    ? 'border-[#e6c79c]/50 bg-[#1e1a15]/90 text-[#faf5ec]'
-                    : 'border-[#faf5ec]/12 bg-[#111014]/80 text-[#c8bfb0] hover:border-[#faf5ec]/25 hover:text-[#faf5ec]'
+                    ? 'border-[#e6c79c]/50 bg-[#1f1713]/90 text-[#faf5ec]'
+                    : 'border-[#faf5ec]/12 bg-[#12090c]/82 text-[#c8bfb0] hover:border-[#faf5ec]/25 hover:text-[#faf5ec]'
                 }`}
               >
                 {reduceMotion ? t.calmOn : t.calmOff}
@@ -695,6 +731,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
 
               <a
                 href="/"
+                onClick={(e) => triggerSurfaceReturn('/', e)}
                 data-cursor="110"
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-full bg-[#faf5ec] text-[#0c0b0e] hover:bg-[#e6c79c] transition-colors duration-200 whitespace-nowrap shrink-0 shadow-[0_4px_18px_rgba(250,245,236,0.14)]"
               >
@@ -706,7 +743,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
 
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#e6c79c]/40 to-transparent transition-opacity duration-500 ${
+            className={`pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-[#ff5c61]/45 to-transparent transition-opacity duration-500 ${
               isScrolled ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -804,7 +841,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                       animate={{ y: '0%', opacity: 1 }}
                       transition={{ duration: 0.88, delay: 0.14, ease: LUXURY_EASE }}
                       className={`inline-block tabular-nums ${
-                        reduceMotion ? 'text-[#e6c79c]' : 'text-luxury-shimmer'
+                        reduceMotion ? 'text-[#ff5c61]' : 'text-luxury-shimmer haunted-flicker'
                       }`}
                     >
                       404
@@ -830,7 +867,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                   className="font-valley text-2xl sm:text-3xl lg:text-[34px] font-normal tracking-[-0.01em] text-[#faf5ec] leading-snug max-w-3xl"
                 >
                   {t.headlinePrefix}{' '}
-                  <code className="font-mono text-[0.78em] text-[#e6c79c] bg-[#faf5ec]/[0.06] border border-[#e6c79c]/20 rounded-md px-2 py-0.5 break-all">
+                  <code className="font-mono text-[0.78em] text-[#ff5c61] bg-[#ff5c61]/[0.08] border border-[#ff5c61]/30 rounded-md px-2 py-0.5 break-all">
                     {profile.path}
                   </code>{' '}
                   {t.headlineSuffix}
@@ -852,6 +889,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                   <div className="flex flex-wrap items-center gap-3">
                     <motion.a
                       href="/"
+                      onClick={(e) => triggerSurfaceReturn('/', e)}
                       data-cursor="110"
                       whileHover={{ y: -2 }}
                       whileTap={{ scale: 0.98 }}
@@ -897,7 +935,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                   {visitHistory && hauntedStage && (
                     <div className="pt-4 border-t border-[#faf5ec]/10 space-y-2.5">
                       <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                        <span className="text-[#e58d63] uppercase tracking-[0.08em]">
+                        <span className="text-[#ff5c61] uppercase tracking-[0.08em]">
                           {hauntedStage.chapter}
                         </span>
                         <span aria-hidden="true" className="text-[#faf5ec]/20">
@@ -931,7 +969,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                   )}
                 </motion.div>
 
-                {/* Right: Smoked-Obsidian Glass Route Recovery Card */}
+                {/* Right: Blackout-Cabinet Glass Route Recovery Card */}
                 <motion.div
                   initial={{ opacity: 0, y: 26 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -940,11 +978,11 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                 >
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e6c79c]/45 to-transparent"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff5c61]/50 to-transparent"
                   />
 
                   <div className="space-y-1.5">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b8cca9]">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9dff7a]">
                       Route Recovery
                     </p>
                     <h2 className="font-valley text-2xl sm:text-[26px] font-normal tracking-[-0.01em] text-[#faf5ec]">
@@ -961,14 +999,15 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                         <li key={route.path}>
                           <motion.a
                             href={route.path}
+                            onClick={(e) => triggerSurfaceReturn(route.path, e)}
                             data-cursor="90"
                             whileHover={{ y: -2 }}
                             transition={{ duration: 0.2, ease: LUXURY_EASE }}
-                            className="group flex items-center justify-between gap-3 rounded-xl border border-[#faf5ec]/12 bg-[#0b0a0e]/85 px-4 py-3 hover:border-[#e6c79c]/55 transition-colors duration-200"
+                            className="group flex items-center justify-between gap-3 rounded-xl border border-[#faf5ec]/12 bg-[#0b0608]/88 px-4 py-3 hover:border-[#9dff7a]/55 transition-colors duration-200"
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-sm font-semibold text-[#e6c79c]">
+                                <span className="font-mono text-sm font-semibold text-[#9dff7a]">
                                   {route.path}
                                 </span>
                                 <span className="text-xs text-[#faf5ec] truncate">
@@ -978,7 +1017,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                               <p className="text-xs text-[#a79e91] truncate mt-0.5">{reason}</p>
                             </div>
                             <ArrowUpRight
-                              className="w-4 h-4 text-[#a79e91] group-hover:text-[#e6c79c] shrink-0 transition-colors"
+                              className="w-4 h-4 text-[#a79e91] group-hover:text-[#9dff7a] shrink-0 transition-colors"
                               aria-hidden="true"
                             />
                           </motion.a>
@@ -1008,8 +1047,9 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                         <a
                           key={route.path}
                           href={route.path}
+                          onClick={(e) => triggerSurfaceReturn(route.path, e)}
                           data-cursor="70"
-                          className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-3.5 py-2.5 text-xs block"
+                          className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0608]/85 px-3.5 py-2.5 text-xs block"
                         >
                           <div className="wipe-item-inner flex flex-col">
                             <span className="font-mono font-semibold text-[#faf5ec] truncate">
@@ -1027,7 +1067,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
           </section>
 
           {/* Soft-Masked Editorial Marquee Band */}
-          <div className="border-y border-[#faf5ec]/10 bg-[#0b0a0e]/85 backdrop-blur-md py-6">
+          <div className="border-y border-[#ff5c61]/18 bg-[#0b0508]/88 backdrop-blur-md py-6">
             <SlowMarquee
               duration={32}
               reduceMotion={reduceMotion}
@@ -1053,12 +1093,12 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
               <div className={`lg:col-span-7 p-6 sm:p-8 space-y-6 ${CARD_SURFACE}`}>
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e6c79c]/40 to-transparent"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff5c61]/48 to-transparent"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <p className="font-mono text-xs text-[#b8cca9] tracking-[0.04em]">
+                    <p className="font-mono text-xs text-[#9dff7a] tracking-[0.04em]">
                       {profile.sectorName} · {profile.tapeTimestamp}
                     </p>
                     <h2
@@ -1079,9 +1119,9 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                       aria-live="polite"
                       className={`font-mono text-xs tabular-nums mt-0.5 ${
                         isSecretChannel
-                          ? 'text-[#e58d63]'
+                          ? 'text-[#ff5c61]'
                           : isLocked
-                            ? 'text-[#b8cca9]'
+                            ? 'text-[#9dff7a]'
                             : 'text-[#e6c79c]'
                       }`}
                     >
@@ -1206,10 +1246,10 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.45, ease: LUXURY_EASE }}
-                      className="rounded-xl border border-[#e58d63]/40 bg-[#1c1310]/85 p-4 flex flex-col gap-4"
+                      className="rounded-xl border border-[#ff5c61]/45 bg-[#1f0c11]/88 p-4 flex flex-col gap-4"
                     >
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-xs font-mono text-[#e58d63]">
+                        <div className="flex items-center gap-2 text-xs font-mono text-[#ff5c61]">
                           <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>{t.secretChannelUnlocked}</span>
                         </div>
@@ -1222,7 +1262,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                           type="button"
                           data-cursor="80"
                           onClick={() => downloadSignalReceiptSVG(profile, visitHistory?.count || 1)}
-                          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-full border border-[#e6c79c]/45 bg-[#0b0a0e] text-[#faf5ec] hover:border-[#faf5ec] transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-full border border-[#e6c79c]/45 bg-[#0b0608] text-[#faf5ec] hover:border-[#faf5ec] transition-colors shrink-0 cursor-pointer whitespace-nowrap"
                         >
                           <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>{t.downloadKeepsake}</span>
@@ -1231,10 +1271,10 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                           type="button"
                           data-cursor="80"
                           onClick={handleCopySignalCard}
-                          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-full border border-[#faf5ec]/18 bg-[#0b0a0e]/80 text-[#e6c79c] hover:border-[#e6c79c] hover:text-[#faf5ec] transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-full border border-[#faf5ec]/18 bg-[#0b0608]/80 text-[#e6c79c] hover:border-[#e6c79c] hover:text-[#faf5ec] transition-colors shrink-0 cursor-pointer whitespace-nowrap"
                         >
                           {copiedCard ? (
-                            <Check className="w-3.5 h-3.5 shrink-0 text-[#b8cca9]" aria-hidden="true" />
+                            <Check className="w-3.5 h-3.5 shrink-0 text-[#9dff7a]" aria-hidden="true" />
                           ) : (
                             <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           )}
@@ -1254,7 +1294,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                   </h3>
                   <span
                     className={`font-mono text-xs tracking-[0.08em] ${
-                      transcriptDecoded ? 'text-[#b8cca9]' : 'text-[#9b9284]'
+                      transcriptDecoded ? 'text-[#9dff7a]' : 'text-[#ff5c61]'
                     }`}
                   >
                     {transcriptDecoded ? 'Decoded' : 'Scrambled'}
@@ -1319,7 +1359,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                 {recentLostPaths.length > 0 && (
                   <div className="pt-4 border-t border-[#faf5ec]/10 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#e58d63]">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#ff5c61]">
                         Recent Phantom Traces
                       </p>
                       <span className="font-mono text-[11px] text-[#8e8679]">
@@ -1350,7 +1390,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                     Switchboard Diagnostics
                   </p>
                   <ul className="space-y-2.5 text-sm">
-                    <li className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-4 py-3">
+                    <li className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0608]/85 px-4 py-3">
                       <button
                         type="button"
                         onClick={() => setParticlePulse((p) => p + 1)}
@@ -1360,18 +1400,20 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                         <span className="font-mono text-xs">Trigger</span>
                       </button>
                     </li>
-                    <li className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-4 py-3">
+                    <li className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0608]/85 px-4 py-3">
                       <a
                         href="/archive"
+                        onClick={(e) => triggerSurfaceReturn('/archive', e)}
                         className="wipe-item-inner w-full flex items-center justify-between text-[#e6ddd0]"
                       >
                         <span>Verify HTTP 404 Curl Bench</span>
                         <span className="font-mono text-xs">/archive ↗</span>
                       </a>
                     </li>
-                    <li className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0a0e]/80 px-4 py-3">
+                    <li className="wipe-item rounded-xl border border-[#faf5ec]/10 bg-[#0b0608]/85 px-4 py-3">
                       <a
                         href="/about"
+                        onClick={(e) => triggerSurfaceReturn('/about', e)}
                         className="wipe-item-inner w-full flex items-center justify-between text-[#e6ddd0]"
                       >
                         <span>Open-Source &amp; AI Disclosure</span>
@@ -1540,9 +1582,9 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                 <div className={`p-6 sm:p-7 space-y-4 mt-auto ${CARD_SURFACE}`}>
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e6c79c]/35 to-transparent"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff5c61]/45 to-transparent"
                   />
-                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#b8cca9]">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9dff7a]">
                     End of Line · Surface Return
                   </p>
                   <p className="text-sm text-[#d4cbbd] leading-relaxed">
@@ -1551,6 +1593,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
                   </p>
                   <a
                     href="/"
+                    onClick={(e) => triggerSurfaceReturn('/', e)}
                     data-cursor="110"
                     className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-full bg-[#faf5ec] text-[#0c0b0e] hover:bg-[#e6c79c] transition-colors whitespace-nowrap shadow-[0_6px_20px_rgba(250,245,236,0.14)]"
                   >
@@ -1563,7 +1606,7 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
           </motion.section>
 
           {/* Reverse Marquee Footer Band */}
-          <div className="border-t border-[#faf5ec]/10 bg-[#08080b]/90 backdrop-blur-md py-6">
+          <div className="border-t border-[#ff5c61]/18 bg-[#090406]/92 backdrop-blur-md py-6">
             <SlowMarquee
               duration={36}
               reverse
