@@ -1621,6 +1621,50 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
             />
           </div>
         </main>
+
+        <footer className="relative z-10 border-t border-[#faf5ec]/10 bg-[#090406]/95 backdrop-blur-md">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-6 space-y-3 text-xs font-manrope text-[#9c9486]">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <span>Meridian 404 · World 04-A Haunted Entry</span>
+              <div className="flex flex-wrap items-center gap-5">
+                <a
+                  href="/"
+                  onClick={(e) => triggerSurfaceReturn('/', e)}
+                  className="hover:text-[#faf5ec] transition-colors"
+                >
+                  Lobby
+                </a>
+                <a
+                  href="/archive"
+                  onClick={(e) => triggerSurfaceReturn('/archive', e)}
+                  className="hover:text-[#faf5ec] transition-colors"
+                >
+                  Archive
+                </a>
+                <a
+                  href="/map"
+                  onClick={(e) => triggerSurfaceReturn('/map', e)}
+                  className="hover:text-[#faf5ec] transition-colors"
+                >
+                  Directory
+                </a>
+                <a
+                  href="/about"
+                  onClick={(e) => triggerSurfaceReturn('/about', e)}
+                  className="hover:text-[#faf5ec] transition-colors"
+                >
+                  Credits
+                </a>
+              </div>
+            </div>
+            <div className="pt-3 border-t border-[#faf5ec]/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+              <span className="font-mono text-[#ff5c61]">Crafted by Team Rocket</span>
+              <span className="text-[#d4cbbd]">
+                Akash Samanta · Sayan Das · Dipanwita Maity
+              </span>
+            </div>
+          </div>
+        </footer>
       </div>
     </MotionConfig>
   );

@@ -1,5 +1,5 @@
 {
-  "interceptedCount": 28,
+  "interceptedCount": 30,
   "entries": [
     {
       "id": "seed-1",
@@ -31,6 +31,11 @@
   ],
   "recentLostPaths": [
     {
+      "path": "/this-does-not-exist",
+      "frequency": 44.55,
+      "seenAt": "2026-11-30T12:17:28.609Z"
+    },
+    {
       "path": "/abotu",
       "frequency": 43.75,
       "seenAt": "2026-11-30T11:06:05.992Z"
@@ -44,11 +49,6 @@
       "path": "/ghost",
       "frequency": 40.9,
       "seenAt": "2026-11-30T11:06:05.871Z"
-    },
-    {
-      "path": "/this-does-not-exist",
-      "frequency": 44.55,
-      "seenAt": "2026-11-30T10:50:05.647Z"
     },
     {
       "path": "/harbor/foghorn",

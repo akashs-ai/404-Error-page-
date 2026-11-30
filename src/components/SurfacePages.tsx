@@ -615,6 +615,10 @@ curl -I http://localhost:3000/
                   </div>
                   <ul className="space-y-2.5 font-manrope text-sm text-[#cbbda8] leading-relaxed">
                     <li>
+                      <strong className="text-[#f5efe2]">Team Rocket:</strong> Akash Samanta, Sayan
+                      Das, and Dipanwita Maity.
+                    </li>
+                    <li>
                       <strong className="text-[#f5efe2]">Core Stack:</strong> React 19, TypeScript,
                       Three.js (custom botanical &amp; architectural shaders, UnrealBloomPass,
                       split-RGB post-processing), Framer Motion, GSAP, Express, Vite, and Tailwind
@@ -657,53 +661,61 @@ curl -I http://localhost:3000/
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.1 }}
           transition={{ duration: 0.8, ease: 'easeOut' }}
-          className={`relative z-20 border-t border-[#f5efe2]/12 ${
-            isLobby ? 'bg-[#050605]/45 backdrop-blur-md' : 'bg-[#050605]'
+          className={`relative z-20 border-t border-[#ff5c61]/18 ${
+            isLobby ? 'bg-[#090406]/78 backdrop-blur-md' : 'bg-[#090406]/95'
           }`}
         >
-          <div className="mx-auto max-w-6xl px-5 sm:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs font-manrope text-[#9c9486]">
-            <span>Meridian 404 · World 04-A Haunted Entry</span>
-            <div className="flex flex-wrap items-center gap-5">
-              <a
-                href="/"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/');
-                }}
-                className="hover:text-[#f5efe2]"
-              >
-                Lobby
-              </a>
-              <a
-                href="/archive"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/archive');
-                }}
-                className="hover:text-[#f5efe2]"
-              >
-                Archive
-              </a>
-              <a
-                href="/map"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/map');
-                }}
-                className="hover:text-[#f5efe2]"
-              >
-                Directory
-              </a>
-              <a
-                href="/about"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/about');
-                }}
-                className="hover:text-[#f5efe2]"
-              >
-                Credits
-              </a>
+          <div className="mx-auto max-w-6xl px-5 sm:px-8 py-6 space-y-3 text-xs font-manrope text-[#9c9486]">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <span>Meridian 404 · World 04-A Haunted Entry</span>
+              <div className="flex flex-wrap items-center gap-5">
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/');
+                  }}
+                  className="hover:text-[#f5efe2] transition-colors"
+                >
+                  Lobby
+                </a>
+                <a
+                  href="/archive"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/archive');
+                  }}
+                  className="hover:text-[#f5efe2] transition-colors"
+                >
+                  Archive
+                </a>
+                <a
+                  href="/map"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/map');
+                  }}
+                  className="hover:text-[#f5efe2] transition-colors"
+                >
+                  Directory
+                </a>
+                <a
+                  href="/about"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/about');
+                  }}
+                  className="hover:text-[#f5efe2] transition-colors"
+                >
+                  Credits
+                </a>
+              </div>
+            </div>
+            <div className="pt-3 border-t border-[#f5efe2]/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+              <span className="font-mono text-[#ff5c61]">Crafted by Team Rocket</span>
+              <span className="text-[#d2c5b2]">
+                Akash Samanta · Sayan Das · Dipanwita Maity
+              </span>
             </div>
           </div>
         </motion.footer>
