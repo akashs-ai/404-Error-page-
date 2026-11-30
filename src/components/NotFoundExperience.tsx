@@ -29,8 +29,8 @@ import {
   suggestRoutes,
   VisitHistory,
 } from '../lib/signalEngine';
-import { DifferenceCursor } from './DifferenceCursor';
 import { HauntedAtmosphereLayer } from './HauntedAtmosphereLayer';
+import { HauntedMistCursor } from './HauntedMistCursor';
 import {
   HauntedEntryReveal,
   HauntedExitCurtain,
@@ -617,8 +617,8 @@ export const NotFoundExperience: React.FC<NotFoundExperienceProps> = ({ brokenPa
           shapeOverride={shapeOverride}
         />
 
-        {/* 16px Difference-Blend Cursor Dot (Desktop fine pointer) */}
-        <DifferenceCursor enabled={!reduceMotion} />
+        {/* Haunted Spectral Mist Cursor Trail (Desktop fine pointer) */}
+        <HauntedMistCursor enabled={!reduceMotion} variant="error" />
 
         {/* Frosted Haunted Blackout Sticky Top Escape & Utility Bar */}
         <header

@@ -5,6 +5,7 @@ import archiveTapeImg from '../assets/images/archive_tape_reel_1795954749714.jpg
 import { buildSignalProfile, KNOWN_ROUTES } from '../lib/signalEngine';
 import { FernhollowValleyLobby } from './FernhollowValleyLobby';
 import { HauntedAtmosphereLayer } from './HauntedAtmosphereLayer';
+import { HauntedMistCursor } from './HauntedMistCursor';
 import {
   HauntedEntryReveal,
   HauntedExitCurtain,
@@ -124,6 +125,7 @@ export const SurfacePages: React.FC<SurfacePagesProps> = ({ currentPath, onNavig
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-screen bg-[#0a0608] text-[#f5efe2] flex flex-col">
         <HauntedAtmosphereLayer variant="surface" reduceMotion={reduceMotion} />
+        <HauntedMistCursor enabled={!reduceMotion} variant="surface" />
         <HauntedEntryReveal mode="surface" reduceMotion={reduceMotion} />
         <HauntedExitCurtain transition={exitTransition} reduceMotion={reduceMotion} />
 
